@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api-client';
 import { LoadingState } from '../components/LoadingState';
-import { Activity, AlertTriangle, RefreshCw } from '../lib/icons';
+import { Activity, AlertTriangle, Loader2, RefreshCw } from '../lib/icons';
 
 export const AdminAiPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -19,6 +19,7 @@ export const AdminAiPage: React.FC = () => {
   const [useAiReviewer, setUseAiReviewer] = useState(false);
   const [requireHumanAfterAi, setRequireHumanAfterAi] = useState(true);
   const [reviewingSubmitted, setReviewingSubmitted] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   // Simple Generate Similar Questions
   const [bExamId, setBExamId] = useState('');
@@ -106,6 +107,8 @@ export const AdminAiPage: React.FC = () => {
       await loadAll();
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -113,6 +116,7 @@ export const AdminAiPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
+    setGenerating(true);
     try {
       const res = await apiRequest<any>('/ai/batches', {
         method: 'POST',
@@ -137,6 +141,8 @@ export const AdminAiPage: React.FC = () => {
       await loadAll();
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -173,6 +179,8 @@ export const AdminAiPage: React.FC = () => {
       }
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -195,6 +203,8 @@ export const AdminAiPage: React.FC = () => {
       await loadAll();
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -533,11 +543,28 @@ export const AdminAiPage: React.FC = () => {
             />
           </div>
 
+          {generating && (
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center gap-2.5">
+              <Loader2 className="w-4 h-4 animate-spin text-red-600 shrink-0" />
+              <span>
+                Generating questions via Local Ollama, running originality screening, and verifying answers... Please wait.
+              </span>
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full py-2.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700"
+            disabled={generating}
+            className="w-full py-2.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-60 flex items-center justify-center gap-2"
           >
-            Generate Questions
+            {generating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Generating Questions...</span>
+              </>
+            ) : (
+              'Generate Questions'
+            )}
           </button>
         </form>
 

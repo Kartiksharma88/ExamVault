@@ -47,6 +47,7 @@ export const AdminGenerationPage: React.FC = () => {
   const [formBlueprintVersionId, setFormBlueprintVersionId] = useState<string>('');
   const [formSetsCount, setFormSetsCount] = useState<number>(2);
   const [formSetMode, setFormSetMode] = useState<'SHUFFLED_SAME' | 'DIFFERENT_PER_SET'>('SHUFFLED_SAME');
+  const [answerKeyMfaCode, setAnswerKeyMfaCode] = useState<string>('');
   const [formGnb, setFormGnb] = useState<string>('');
   const [formGna, setFormGna] = useState<string>('');
   const [formRnb, setFormRnb] = useState<string>('');
@@ -415,17 +416,22 @@ export const AdminGenerationPage: React.FC = () => {
     }
   };
 
-  // Download Token & File Download
-  const handleDownloadPaper = async (paperId: string) => {
+  // Download Token & File Download (supports individual sets, combined ALL sets, or Answer Key)
+  const handleDownloadPaper = async (
+    paperId: string,
+    targetFileName?: string,
+    fileType: 'PAPER_CSV' | 'ANSWER_KEY_CSV' = 'PAPER_CSV',
+  ) => {
     setError(null);
     setActionLoading(true);
     try {
       const tokenRes = await apiRequest<{ token: string; paperId: string }>(
         `/release/papers/${paperId}/download-token`,
-        { method: 'POST', body: JSON.stringify({ fileType: 'PAPER_CSV' }) },
+        { method: 'POST', body: JSON.stringify({ fileType }) },
       );
+      const fileParam = targetFileName ? `&fileName=${encodeURIComponent(targetFileName)}` : '';
       const downloadRes = await apiRequest<any>(
-        `/release/papers/${paperId}/download?token=${tokenRes.token}`,
+        `/release/papers/${paperId}/download?token=${tokenRes.token}${fileParam}`,
       );
       const content = typeof downloadRes === 'string' ? downloadRes : (downloadRes?.content || '');
       const fileName = (typeof downloadRes === 'object' && downloadRes?.fileName) ? downloadRes.fileName : `paper_${paperId.slice(0, 8)}.csv`;
@@ -437,9 +443,42 @@ export const AdminGenerationPage: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
       setSuccessMsg(`Downloaded ${fileName} successfully.`);
     } catch (err: any) {
       setError(err.message || 'Download failed or permission denied');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleProposeAnswerKey = async (paperId: string) => {
+    setError(null);
+    setActionLoading(true);
+    try {
+      await apiRequest(`/release/papers/${paperId}/answer-key/propose`, { method: 'POST' });
+      setSuccessMsg('Answer Key release proposed. A second ADMIN must approve with step-up MFA.');
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to propose Answer Key release');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleApproveAnswerKey = async (paperId: string) => {
+    setError(null);
+    setActionLoading(true);
+    try {
+      await apiRequest(`/release/papers/${paperId}/answer-key/approve`, {
+        method: 'POST',
+        body: JSON.stringify({ mfaCode: answerKeyMfaCode }),
+      });
+      setAnswerKeyMfaCode('');
+      setSuccessMsg('Answer Key approved by 2nd Admin and unlocked for download.');
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || 'Failed to approve Answer Key release');
     } finally {
       setActionLoading(false);
     }
@@ -1285,15 +1324,78 @@ export const AdminGenerationPage: React.FC = () => {
                                 Cancel Paper
                               </button>
                             )}
-                            {p.status === 'RELEASED' && (
-                              <button
-                                onClick={() => handleDownloadPaper(p.id)}
-                                disabled={actionLoading}
-                                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
-                              >
-                                {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Download className="w-4 h-4" />}
-                                Download Released CSV
-                              </button>
+                            {(p.status === 'RELEASED' || p.status === 'ANSWER_KEY_RELEASED') && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  onClick={() => handleDownloadPaper(p.id, 'ALL', 'PAPER_CSV')}
+                                  disabled={actionLoading}
+                                  className="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
+                                >
+                                  {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-white" /> : <Download className="w-4 h-4" />}
+                                  Download All Sets CSV
+                                </button>
+                                {(p.publicManifest?.files || [])
+                                  .filter((f: any) => f.name?.includes('_set_'))
+                                  .map((f: any) => {
+                                    const setLabel = f.name.match(/_set_([A-D])\.csv$/)?.[1] || 'Set';
+                                    return (
+                                      <button
+                                        key={f.name}
+                                        onClick={() => handleDownloadPaper(p.id, f.name, 'PAPER_CSV')}
+                                        disabled={actionLoading}
+                                        className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-semibold rounded-xl flex items-center gap-1 transition"
+                                      >
+                                        <Download className="w-3.5 h-3.5 text-red-600" />
+                                        Set {setLabel}
+                                      </button>
+                                    );
+                                  })}
+
+                                {/* 2-Admin Gated Answer Key */}
+                                {p.status === 'ANSWER_KEY_RELEASED' ? (
+                                  <button
+                                    onClick={() => handleDownloadPaper(p.id, undefined, 'ANSWER_KEY_CSV')}
+                                    disabled={actionLoading}
+                                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs transition"
+                                  >
+                                    <KeyRound className="w-3.5 h-3.5" />
+                                    Download Answer Key CSV
+                                  </button>
+                                ) : p.publicManifest?.answerKeyRelease?.status === 'PENDING_2ND_ADMIN' ? (
+                                  p.publicManifest.answerKeyRelease.proposedById === user?.id ? (
+                                    <span className="px-3 py-2 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold rounded-xl">
+                                      Answer Key: Awaiting 2nd Admin
+                                    </span>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        maxLength={6}
+                                        placeholder="6-digit TOTP"
+                                        value={answerKeyMfaCode}
+                                        onChange={(e) => setAnswerKeyMfaCode(e.target.value)}
+                                        className="w-24 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                                      />
+                                      <button
+                                        onClick={() => handleApproveAnswerKey(p.id)}
+                                        disabled={actionLoading || answerKeyMfaCode.length !== 6}
+                                        className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl disabled:opacity-50"
+                                      >
+                                        Approve Answer Key
+                                      </button>
+                                    </div>
+                                  )
+                                ) : (
+                                  <button
+                                    onClick={() => handleProposeAnswerKey(p.id)}
+                                    disabled={actionLoading}
+                                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold rounded-xl flex items-center gap-1"
+                                  >
+                                    <KeyRound className="w-3.5 h-3.5 text-red-600" />
+                                    Propose Answer Key (2-Admin)
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>

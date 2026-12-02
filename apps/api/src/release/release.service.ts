@@ -9,6 +9,7 @@ import {
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { AuthService } from '../auth/auth.service';
 import {
   reconstructKeyShamir,
   verifyShareCommitment,
@@ -32,6 +33,7 @@ export class ReleaseService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private auth: AuthService,
   ) {}
 
   /**
@@ -306,6 +308,10 @@ export class ReleaseService {
       throw new ConflictException(`Paper is in status ${paper.status}, cannot download`);
     }
 
+    if (fileType === 'ANSWER_KEY_CSV' && paper.status !== 'ANSWER_KEY_RELEASED') {
+      throw new ForbiddenException('Answer Key requires 2-Admin approval before download.');
+    }
+
     // Only the proposer or approver admin is authorized
     const isProposer = paper.request.proposerId === userId;
     const isApprover = paper.request.approvals.some((a) => a.approverId === userId);
@@ -324,7 +330,7 @@ export class ReleaseService {
         paperId,
         userId,
         fileType,
-        remainingUses: 5,
+        remainingUses: 10,
         expiresAt,
       },
     });
@@ -332,7 +338,7 @@ export class ReleaseService {
     return {
       token,
       expiresAt,
-      remainingUses: 5,
+      remainingUses: 10,
     };
   }
 
@@ -365,7 +371,46 @@ export class ReleaseService {
     });
 
     const manifest: any = dt.paper.publicManifest;
-    const file = manifest?.files?.find((f: any) => !fileName || f.name === fileName) || manifest?.files?.[0];
+    const files: any[] = manifest?.files || [];
+
+    // Fail-closed: Answer Key requires ANSWER_KEY_RELEASED status (2-Admin approved)
+    if (
+      (dt.fileType === 'ANSWER_KEY_CSV' || (fileName && fileName.startsWith('answer_key_'))) &&
+      dt.paper.status !== 'ANSWER_KEY_RELEASED'
+    ) {
+      throw new ForbiddenException('Answer Key requires 2-Admin approval before download.');
+    }
+
+    let file: { name: string; content: string; sha256?: string } | undefined;
+
+    if (fileName && fileName !== 'ALL') {
+      file = files.find((f: any) => f.name === fileName);
+    } else if (dt.fileType === 'ANSWER_KEY_CSV') {
+      file = files.find((f: any) => f.name?.startsWith('answer_key_'));
+    } else {
+      const setFiles = files.filter((f: any) => f.name?.startsWith(`paper_${paperId}_set_`));
+      if (setFiles.length > 1) {
+        // Combine all sets (A, B, C, D) into a single CSV preserving the header once
+        const combinedLines: string[] = [];
+        setFiles.forEach((sf: any, idx: number) => {
+          const raw = String(sf.content || '').replace(/^\uFEFF/, '');
+          const lines = raw.split(/\r?\n/).filter((l: string) => l.length > 0);
+          if (idx === 0) {
+            combinedLines.push(...lines);
+          } else {
+            combinedLines.push(...lines.slice(1));
+          }
+        });
+        const combinedContent = '\uFEFF' + combinedLines.join('\r\n') + '\r\n';
+        file = {
+          name: `paper_${paperId}_all_sets.csv`,
+          content: combinedContent,
+          sha256: crypto.createHash('sha256').update(combinedContent, 'utf-8').digest('hex'),
+        };
+      } else {
+        file = setFiles[0] || files[0];
+      }
+    }
 
     await this.audit.log({
       actorId: dt.userId,
@@ -408,5 +453,107 @@ export class ReleaseService {
     });
 
     return { success: true, status: 'WIPED' };
+  }
+
+  /**
+   * Step 1 of 2-Admin Answer Key Release: Admin 1 proposes releasing the Answer Key.
+   */
+  async proposeAnswerKeyRelease(paperId: string, adminId: string) {
+    const admin = await this.prisma.user.findUniqueOrThrow({ where: { id: adminId } });
+    if (admin.role !== 'ADMIN') {
+      throw new ForbiddenException('Only ADMIN users may propose Answer Key release');
+    }
+
+    const paper = await this.prisma.paper.findUnique({ where: { id: paperId } });
+    if (!paper) throw new NotFoundException(`Paper ${paperId} not found`);
+    if (paper.status === 'ANSWER_KEY_RELEASED') {
+      return { success: true, status: 'ANSWER_KEY_RELEASED' };
+    }
+    if (paper.status !== 'RELEASED') {
+      throw new ConflictException(`Paper must be RELEASED before Answer Key release (current: ${paper.status})`);
+    }
+
+    const manifest: any = (paper.publicManifest as any) || {};
+    manifest.answerKeyRelease = {
+      status: 'PENDING_2ND_ADMIN',
+      proposedById: adminId,
+      proposedAt: new Date().toISOString(),
+    };
+
+    await this.prisma.paper.update({
+      where: { id: paperId },
+      data: { publicManifest: manifest },
+    });
+
+    await this.audit.log({
+      actorId: adminId,
+      action: 'ANSWER_KEY_RELEASE_PROPOSED',
+      targetType: 'PAPER',
+      targetId: paperId,
+    });
+
+    return { success: true, answerKeyRelease: manifest.answerKeyRelease };
+  }
+
+  /**
+   * Step 2 of 2-Admin Answer Key Release: A different Admin 2 approves with step-up MFA.
+   */
+  async approveAnswerKeyRelease(paperId: string, adminId: string, mfaCode: string) {
+    const admin = await this.prisma.user.findUniqueOrThrow({ where: { id: adminId } });
+    if (admin.role !== 'ADMIN') {
+      throw new ForbiddenException('Only ADMIN users may approve Answer Key release');
+    }
+
+    const paper = await this.prisma.paper.findUnique({ where: { id: paperId } });
+    if (!paper) throw new NotFoundException(`Paper ${paperId} not found`);
+    if (paper.status !== 'RELEASED') {
+      throw new ConflictException(`Paper must be in RELEASED status (current: ${paper.status})`);
+    }
+
+    const manifest: any = (paper.publicManifest as any) || {};
+    const proposal = manifest.answerKeyRelease;
+    if (!proposal || proposal.status !== 'PENDING_2ND_ADMIN') {
+      throw new BadRequestException('No pending Answer Key release proposal found');
+    }
+    if (proposal.proposedById === adminId) {
+      throw new ForbiddenException(
+        'Dual-control violation: A different ADMIN must approve the Answer Key release.',
+      );
+    }
+
+    const validMfa = await this.auth.verifyStepUpTotp(adminId, mfaCode);
+    if (!validMfa) {
+      throw new ForbiddenException('Step-up MFA verification failed');
+    }
+
+    const releasedAt = new Date();
+    manifest.answerKeyRelease = {
+      ...proposal,
+      status: 'APPROVED',
+      approvedById: adminId,
+      approvedAt: releasedAt.toISOString(),
+    };
+
+    await this.prisma.paper.update({
+      where: { id: paperId },
+      data: {
+        status: 'ANSWER_KEY_RELEASED',
+        answerKeyReleasedAt: releasedAt,
+        publicManifest: manifest,
+      },
+    });
+
+    await this.audit.log({
+      actorId: adminId,
+      action: 'ANSWER_KEY_RELEASED',
+      targetType: 'PAPER',
+      targetId: paperId,
+      metadata: {
+        proposedById: proposal.proposedById,
+        approvedById: adminId,
+      },
+    });
+
+    return { success: true, status: 'ANSWER_KEY_RELEASED' };
   }
 }

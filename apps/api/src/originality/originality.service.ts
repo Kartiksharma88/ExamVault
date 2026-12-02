@@ -232,7 +232,7 @@ export class OriginalityService implements OnModuleInit {
           treatNumberChangedAsDuplicate: treatNumberChanged,
           examinerPseudonym: examinerPseudonym || `examiner_${examinerId.slice(0, 8)}`,
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(30000),
       });
 
       if (!res.ok) {
@@ -493,7 +493,7 @@ export class OriginalityService implements OnModuleInit {
           mediumSimilarityThreshold: mediumThreshold,
           treatNumberChangedAsDuplicate: (policy as any)?.treatNumberChangedAsDuplicate ?? true,
         }),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(60000),
       });
 
       if (!res.ok) {
@@ -545,10 +545,10 @@ export class OriginalityService implements OnModuleInit {
       // Clear old matches if any
       await tx.originalityMatch.deleteMany({ where: { reportId: report.id } });
 
-      // Insert matches
-      for (const m of matches) {
-        await tx.originalityMatch.create({
-          data: {
+      // Insert matches in a single batch (avoids interactive transaction timeout over pooled/remote DB)
+      if (matches.length > 0) {
+        await tx.originalityMatch.createMany({
+          data: matches.map((m: any) => ({
             reportId: report.id,
             sourceType: m.sourceType,
             sourceReference: m.sourceReference,
@@ -563,7 +563,7 @@ export class OriginalityService implements OnModuleInit {
             optionsReorderedMatch: m.optionsReorderedMatch,
             matchedSpans: m.matchedSpans || null,
             sourceTextSnippet: m.sourceTextSnippet || null,
-          },
+          })),
         });
       }
 
@@ -617,7 +617,7 @@ export class OriginalityService implements OnModuleInit {
         riskLevel,
         highestScore,
       };
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     // Audit screening result (IDs and scores ONLY, NO question text!)
     if (savedReport.isBlocked) {

@@ -95,5 +95,23 @@ export class ReleaseController {
   async wipePaper(@Param('id') paperId: string) {
     return this.releaseService.wipePaper(paperId);
   }
+
+  @Post('papers/:id/answer-key/propose')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Propose releasing the Answer Key CSV (Admin 1)' })
+  async proposeAnswerKeyRelease(@Param('id') paperId: string, @Req() req: any) {
+    return this.releaseService.proposeAnswerKeyRelease(paperId, req.userId!);
+  }
+
+  @Post('papers/:id/answer-key/approve')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Approve releasing the Answer Key CSV (Admin 2 + step-up MFA)' })
+  async approveAnswerKeyRelease(
+    @Param('id') paperId: string,
+    @Body() body: { mfaCode: string },
+    @Req() req: any,
+  ) {
+    return this.releaseService.approveAnswerKeyRelease(paperId, req.userId!, body.mfaCode);
+  }
 }
 

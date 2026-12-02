@@ -169,7 +169,7 @@ export class AiAuthorAssistService {
             { role: 'user', content: input.input },
           ],
         }),
-        signal: AbortSignal.timeout(providerType === 'LOCAL' ? 15000 : 6000),
+        signal: AbortSignal.timeout(providerType === 'LOCAL' ? 60000 : 15000),
       });
 
       if (!res.ok) return null;
