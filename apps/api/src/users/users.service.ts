@@ -66,6 +66,10 @@ export class UsersService {
 
   async findAll() {
     return this.prisma.user.findMany({
+      where: {
+        isActive: true,
+        role: { notIn: ['AI_SERVICE', 'AI_APPROVER', 'CUSTODIAN'] as any },
+      },
       select: {
         id: true,
         email: true,

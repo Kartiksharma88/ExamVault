@@ -220,13 +220,10 @@ export const AdminAiPage: React.FC = () => {
             AI Controls
           </span>
           <h1 className="text-2xl font-bold text-slate-900">
-            AI Reviewer & Question Generation (Local Ollama)
+            AI Reviewer & Question Generation
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            All AI review and question generation run locally via Ollama (
-            <code>{health?.localOllama?.modelId || 'qwen2.5:3b'}</code> @{' '}
-            <code>{health?.localOllama?.baseUrl || 'http://localhost:11434'}</code>
-            ) — questions never leave your system.
+            Manage automated question review workflows and AI-assisted question generation.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">

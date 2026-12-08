@@ -679,7 +679,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
+                {users
+                  .filter((u) => u.role !== 'AI_SERVICE' && u.role !== 'AI_APPROVER' && u.role !== 'CUSTODIAN')
+                  .map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-5 py-3.5 font-bold text-slate-900">{u.name}</td>
                     <td className="px-5 py-3.5 font-mono text-slate-600">{u.email}</td>
@@ -726,7 +728,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         </span>
                       ) : (
                         <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium">
-                          Enrolling at first login
+                          Pending MFA Setup
                         </span>
                       )}
                     </td>
