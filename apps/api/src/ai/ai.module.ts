@@ -6,6 +6,7 @@ import { AiReviewService } from './ai-review.service';
 import { AiGenerationService } from './ai-generation.service';
 import { AiAuthorAssistService } from './ai-author-assist.service';
 import { AiIntakeService } from './ai-intake.service';
+import { AiCalibrationService } from './ai-calibration.service';
 import { CryptoModule } from '../crypto/crypto.module';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
@@ -29,6 +30,7 @@ import { ServerSigningProvider } from '../crypto/server-signing-provider';
     AiGenerationService,
     AiAuthorAssistService,
     AiIntakeService,
+    AiCalibrationService,
     ServerSigningProvider,
   ],
   exports: [
@@ -38,6 +40,7 @@ import { ServerSigningProvider } from '../crypto/server-signing-provider';
     AiGenerationService,
     AiAuthorAssistService,
     AiIntakeService,
+    AiCalibrationService,
   ],
 })
 export class AiModule {}

@@ -16,6 +16,7 @@ import { AiGovernanceService } from './ai-governance.service';
 import { AiReviewService } from './ai-review.service';
 import { AiGenerationService } from './ai-generation.service';
 import { AiAuthorAssistService } from './ai-author-assist.service';
+import { AiCalibrationService } from './ai-calibration.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AiAuthorAssistSchema,
@@ -32,6 +33,7 @@ export class AiController {
     private readonly aiReview: AiReviewService,
     private readonly generation: AiGenerationService,
     private readonly authorAssist: AiAuthorAssistService,
+    private readonly calibration: AiCalibrationService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -145,6 +147,35 @@ export class AiController {
     const parsed = AiAuthorAssistSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
     const data = await this.authorAssist.assist(parsed.data);
+    return { success: true, data };
+  }
+
+  @Get('calibration')
+  @Roles('ADMIN', 'AUDITOR')
+  @ApiOperation({ summary: 'List AI calibration reports and gate status' })
+  async listCalibrations(@Query('examId') examId?: string) {
+    const data = await this.calibration.listReports(examId);
+    return { success: true, data };
+  }
+
+  @Post('calibration/import')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Import AI calibration report (first ADMIN)' })
+  async importCalibration(@Body() body: any, @Req() req: Request) {
+    if (!body?.examId) throw new BadRequestException('examId is required');
+    const data = await this.calibration.importReport(body.examId, body, req.userId!);
+    return { success: true, data };
+  }
+
+  @Post('calibration/:id/approve')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Approve or reject AI calibration report (second ADMIN)' })
+  async approveCalibration(
+    @Param('id') id: string,
+    @Body() body: { decision: 'APPROVE' | 'REJECT' },
+    @Req() req: Request,
+  ) {
+    const data = await this.calibration.approveReport(id, body.decision, req.userId!);
     return { success: true, data };
   }
 }

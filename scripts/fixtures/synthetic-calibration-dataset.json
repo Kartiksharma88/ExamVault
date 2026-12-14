@@ -1,0 +1,50 @@
+[
+  {
+    "subject": "Physics",
+    "topic": "Kinematics",
+    "stem": "SYNTHETIC-CAL-01: An object moves at constant velocity 5 m/s for 4 s. Distance covered is:",
+    "options": [
+      { "label": "A", "text": "20 m" },
+      { "label": "B", "text": "10 m" },
+      { "label": "C", "text": "15 m" },
+      { "label": "D", "text": "25 m" }
+    ],
+    "correct_answer": "A"
+  },
+  {
+    "subject": "Chemistry",
+    "topic": "Atomic Structure",
+    "stem": "SYNTHETIC-CAL-02: The atomic number of a neutral atom equals the number of:",
+    "options": [
+      { "label": "A", "text": "Protons" },
+      { "label": "B", "text": "Neutrons" },
+      { "label": "C", "text": "Nucleons" },
+      { "label": "D", "text": "Positrons" }
+    ],
+    "correct_answer": "A"
+  },
+  {
+    "subject": "Botany",
+    "topic": "Plant Physiology",
+    "stem": "SYNTHETIC-CAL-03: Primary site of light-dependent reactions in photosynthesis:",
+    "options": [
+      { "label": "A", "text": "Thylakoid membrane" },
+      { "label": "B", "text": "Mitochondrial matrix" },
+      { "label": "C", "text": "Golgi apparatus" },
+      { "label": "D", "text": "Ribosome" }
+    ],
+    "correct_answer": "A"
+  },
+  {
+    "subject": "Zoology",
+    "topic": "Human Physiology",
+    "stem": "SYNTHETIC-CAL-04: Oxygen transport protein in human erythrocytes is:",
+    "options": [
+      { "label": "A", "text": "Hemoglobin" },
+      { "label": "B", "text": "Myosin" },
+      { "label": "C", "text": "Keratin" },
+      { "label": "D", "text": "Collagen" }
+    ],
+    "correct_answer": "A"
+  }
+]

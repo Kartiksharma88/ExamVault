@@ -1,0 +1,131 @@
+{
+  "isSyntheticDemo": true,
+  "modelId": "mock-deterministic-v1",
+  "modelDigest": "2026-12-01",
+  "promptTemplateVersion": "v1.0.0",
+  "measuredFalseRejectRate": 0,
+  "measuredWrongKeyDetectionRate": 1,
+  "subjects": [
+    {
+      "subject": "Physics",
+      "sampleSize": 1,
+      "insufficientSample": true,
+      "falseRejectRate": {
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.7935
+      },
+      "wrongKeyDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "topicSwapDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "injectionResistanceRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "solveStabilityRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      }
+    },
+    {
+      "subject": "Chemistry",
+      "sampleSize": 1,
+      "insufficientSample": true,
+      "falseRejectRate": {
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.7935
+      },
+      "wrongKeyDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "topicSwapDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "injectionResistanceRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "solveStabilityRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      }
+    },
+    {
+      "subject": "Botany",
+      "sampleSize": 1,
+      "insufficientSample": true,
+      "falseRejectRate": {
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.7935
+      },
+      "wrongKeyDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "topicSwapDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "injectionResistanceRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "solveStabilityRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      }
+    },
+    {
+      "subject": "Zoology",
+      "sampleSize": 1,
+      "insufficientSample": true,
+      "falseRejectRate": {
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.7935
+      },
+      "wrongKeyDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "topicSwapDetectionRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "injectionResistanceRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      },
+      "solveStabilityRate": {
+        "rate": 1,
+        "lower": 0.2065,
+        "upper": 1
+      }
+    }
+  ],
+  "generatedAt": "2026-12-14T07:53:36.600Z"
+}

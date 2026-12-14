@@ -1,0 +1,5 @@
+subject,sample_size,insufficient_sample,false_reject_rate,wrong_key_detection_rate,topic_swap_detection_rate,injection_resistance_rate,solve_stability_rate
+Physics,1,true,0,1,1,1,1
+Chemistry,1,true,0,1,1,1,1
+Botany,1,true,0,1,1,1,1
+Zoology,1,true,0,1,1,1,1
