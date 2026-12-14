@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../crypto/crypto.service';
 import { AuditService } from '../audit/audit.service';
 import { PoliciesService } from '../policies/policies.service';
+import { AiIntakeService } from '../ai/ai-intake.service';
 import {
   DraftCheckRequest,
   SubmitJustificationInput,
@@ -32,6 +33,8 @@ export class OriginalityService implements OnModuleInit {
     private audit: AuditService,
     private policies: PoliciesService,
     private config: ConfigService,
+    @Inject(forwardRef(() => AiIntakeService))
+    private aiIntake: AiIntakeService,
   ) {
     this.serviceUrl = this.config.get<string>('ORIGINALITY_SERVICE_URL', 'http://localhost:8000');
     this.serviceToken = this.config.get<string>(
@@ -563,35 +566,13 @@ export class OriginalityService implements OnModuleInit {
       // Policy Enforcement:
       // Check if match is past-paper or bank
       const isHighOrExact = riskLevel === 'EXACT' || riskLevel === 'HIGH';
-      const hasPastPaperHigh = matches.some((m: any) => m.sourceType === 'PAST_PAPER' && (m.overallScore >= highThreshold || m.exactHashMatch));
-      const pastPaperAction = (policy as any)?.pastPaperMatchAction || 'BLOCK_UNLESS_JUSTIFIED';
+      const dupMediumAction = (policy as any)?.duplicateMediumAction || 'REJECT';
+      const isMediumRejected = riskLevel === 'MEDIUM' && dupMediumAction === 'REJECT';
 
-      let targetStatus = 'READY_FOR_REVIEW';
-      let isBlocked = false;
-
-      if (isHighOrExact && hasPastPaperHigh) {
-        if (pastPaperAction === 'BLOCK') {
-          targetStatus = 'REJECTED';
-          isBlocked = true;
-        } else if (pastPaperAction === 'BLOCK_UNLESS_JUSTIFIED') {
-          // Check if author already provided justification
-          const justification = await tx.examinerJustification.findUnique({
-            where: { questionVersionId: versionId },
-          });
-          targetStatus = 'DUPLICATE_FLAGGED';
-        } else {
-          // WARN action
-          targetStatus = 'READY_FOR_REVIEW';
-        }
-      } else if (isHighOrExact) {
-        // Bank match high/exact -> route to DUPLICATE_FLAGGED
-        targetStatus = 'DUPLICATE_FLAGGED';
-      } else {
-        targetStatus = 'READY_FOR_REVIEW';
-      }
-
-      const persistedStatus =
-        targetStatus === 'READY_FOR_REVIEW' && useAiRouting ? 'SCREENING' : targetStatus;
+      const targetStatus =
+        isHighOrExact || isMediumRejected ? 'REJECTED_DUPLICATE' : 'AI_REVIEW';
+      const isBlocked = targetStatus === 'REJECTED_DUPLICATE';
+      const persistedStatus = targetStatus;
 
       await tx.questionVersion.update({
         where: { id: versionId },
@@ -612,34 +593,23 @@ export class OriginalityService implements OnModuleInit {
       };
     }, { maxWait: 10000, timeout: 30000 });
 
-    // Audit screening result (IDs and scores ONLY, NO question text!)
-    if (savedReport.isBlocked) {
-      await this.audit.log({
-        actorId: version.authorId,
-        action: 'SUBMISSION_BLOCKED_PAST_PAPER',
-        targetType: 'question_version',
-        targetId: versionId,
-        metadata: {
-          versionNo: version.versionNo,
-          riskLevel: savedReport.riskLevel,
-          highestScore: savedReport.highestScore,
-          matchCount: matches.length,
-          status: 'REJECTED',
-        },
-      });
-    } else {
-      await this.audit.log({
-        actorId: version.authorId,
-        action: savedReport.isBlockingMatch ? 'DUPLICATE_FLAGGED' : 'SCREENING_COMPLETE',
-        targetType: 'question_version',
-        targetId: versionId,
-        metadata: {
-          versionNo: version.versionNo,
-          riskLevel: savedReport.riskLevel,
-          highestScore: savedReport.highestScore,
-          matchCount: matches.length,
-          nextStatus: savedReport.targetStatus,
-        },
+    await this.audit.log({
+      actorId: version.authorId,
+      action: 'SCREENING_COMPLETED',
+      targetType: 'question_version',
+      targetId: versionId,
+      metadata: {
+        versionNo: version.versionNo,
+        riskLevel: savedReport.riskLevel,
+        highestScore: savedReport.highestScore,
+        matchCount: matches.length,
+        nextStatus: savedReport.targetStatus,
+      },
+    });
+
+    if (savedReport.persistedStatus === 'AI_REVIEW') {
+      this.aiIntake.processVersion(versionId).catch((err) => {
+        this.logger.error(`AI intake failed for ${versionId}: ${err.message}`);
       });
     }
 
@@ -698,21 +668,18 @@ export class OriginalityService implements OnModuleInit {
       throw new NotFoundException('No originality report found for this version');
     }
 
-    const isModeratorOrAdmin = ['MODERATOR', 'ADMIN'].includes(userRole);
+    const isAdmin = userRole === 'ADMIN';
 
-    // Apply visibility rules
+    // Section 5.2: For BANK matches, show ONLY "possible duplicate in the question bank" (no code, no text).
+    // For PAST_PAPER matches, show citation and matched text.
     const sanitizedMatches = report.matches.map((m) => {
       if (m.sourceType === 'BANK') {
-        if (!isModeratorOrAdmin) {
-          // Mask bank question codes for non-moderators (e.g., EV-PHY-000123 -> EV-***-123)
-          const maskedRef = m.sourceReference.replace(/^(EV-)[A-Z]+-(\d+)$/, '$1***-$2');
-          return {
-            ...m,
-            sourceReference: maskedRef,
-            matchedQuestionVersionId: null, // Hide internal UUID from non-moderators
-            sourceTextSnippet: null, // Never leak bank question content
-          };
-        }
+        return {
+          ...m,
+          sourceReference: 'possible duplicate in the question bank',
+          matchedQuestionVersionId: null,
+          sourceTextSnippet: null,
+        };
       }
       return m;
     });
@@ -722,7 +689,7 @@ export class OriginalityService implements OnModuleInit {
     });
 
     let decryptedJustification: string | null = null;
-    if (justification && (isModeratorOrAdmin || userId === report.questionVersion.authorId)) {
+    if (justification && (isAdmin || userId === report.questionVersion.authorId)) {
       try {
         const dec = await this.crypto.decrypt(
           {

@@ -18,6 +18,7 @@ exports.verifyShareCommitment = exports.reconstructKeyShamir = exports.splitKeyS
 __exportStar(require("./schemas"), exports);
 __exportStar(require("./bank-buckets"), exports);
 __exportStar(require("./cap-readiness"), exports);
+__exportStar(require("./intake-decision"), exports);
 __exportStar(require("./blueprint.schema"), exports);
 __exportStar(require("./csv.utils"), exports);
 __exportStar(require("./crypto.vault"), exports);
