@@ -3,6 +3,9 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import sanitizeHtml from 'sanitize-html';
@@ -10,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../crypto/crypto.service';
 import { AuditService } from '../audit/audit.service';
 import { ScreeningQueue } from '../originality/screening.queue';
-import { CreateNewVersionInput } from '@examvault/shared';
+import { CreateNewVersionInput, computeCapMetrics } from '@examvault/shared';
 
 interface QuestionContent {
   type: string;
@@ -59,6 +62,23 @@ export class QuestionsService {
    */
   async create(input: CreateQuestionInput, authorId: string) {
     const { content, answerKey, metadata } = input;
+
+    // Section 3.3: Examiner must have an ACTIVE assignment within validity window for this subject
+    const now = new Date();
+    const activeAssignment = await this.prisma.examinerAssignment.findFirst({
+      where: {
+        examinerId: authorId,
+        subjectId: metadata.subjectId,
+        status: 'ACTIVE',
+        validFrom: { lte: now },
+        validTo: { gte: now },
+      },
+    });
+    if (!activeAssignment) {
+      throw new ForbiddenException(
+        'No ACTIVE examiner assignment within validity window for this subject',
+      );
+    }
 
     // Enforce author subject category specialization
     const authorExpertise = await this.prisma.userSubjectExpertise.findMany({
@@ -363,6 +383,7 @@ export class QuestionsService {
     const question = await this.prisma.question.findUniqueOrThrow({
       where: { id: questionId },
       include: {
+        subject: { include: { exam: true } },
         versions: { orderBy: { versionNo: 'desc' }, take: 1 },
       },
     });
@@ -380,6 +401,109 @@ export class QuestionsService {
     const currentVersion = question.versions[0];
     if (currentVersion.status !== 'DRAFT') {
       throw new BadRequestException('Only DRAFT questions can be submitted');
+    }
+
+    // 1. Check active assignment within validity window (Section 3.3)
+    const now = new Date();
+    const assignment = await this.prisma.examinerAssignment.findFirst({
+      where: {
+        examinerId: userId,
+        subjectId: question.subjectId,
+        status: 'ACTIVE',
+        validFrom: { lte: now },
+        validTo: { gte: now },
+      },
+    });
+    if (!assignment) {
+      throw new ForbiddenException(
+        'No ACTIVE examiner assignment within validity window for this subject',
+      );
+    }
+
+    // 2. Check AI calibration gate (Section 7)
+    const exam = question.subject?.exam;
+    if (!exam || exam.aiIntakeStatus !== 'OPEN') {
+      await this.audit.log({
+        actorId: userId,
+        action: 'SUBMISSION_BLOCKED_GATE',
+        targetType: 'question',
+        targetId: questionId,
+        metadata: { aiIntakeStatus: exam?.aiIntakeStatus || 'UNKNOWN' },
+      });
+      throw new ConflictException(
+        `AI intake gate is ${exam?.aiIntakeStatus || 'NOT_CALIBRATED'}; submissions are blocked until calibrated and OPEN`,
+      );
+    }
+
+    // 3. Load active policy for cap & anti-abuse limits
+    const policy = await this.prisma.approvalPolicy.findFirst({
+      where: {
+        isActive: true,
+        OR: [
+          { examId: question.subject.examId, subjectId: question.subjectId },
+          { examId: question.subject.examId, subjectId: null },
+          { examId: null, subjectId: null },
+        ],
+      },
+      orderBy: { version: 'desc' },
+    });
+
+    const attemptLimit = policy?.perLineageAttemptLimit ?? 5;
+    const ratePerMin = policy?.submissionRatePerMin ?? 5;
+    const ratePerDay = policy?.submissionRatePerDay ?? 50;
+
+    // 4. Per-lineage attempt limit (Section 5.6)
+    const lineageLock = await this.prisma.lineageLock.findUnique({
+      where: { questionId },
+    });
+    if (lineageLock?.isLocked || (lineageLock?.attemptCount ?? 0) >= attemptLimit) {
+      await this.prisma.lineageLock.upsert({
+        where: { questionId },
+        create: {
+          questionId,
+          attemptCount: lineageLock?.attemptCount ?? attemptLimit,
+          isLocked: true,
+          lockedAt: now,
+          lockReason: 'ATTEMPT_LIMIT_EXCEEDED',
+        },
+        update: {
+          isLocked: true,
+          lockedAt: now,
+          lockReason: 'ATTEMPT_LIMIT_EXCEEDED',
+        },
+      });
+      await this.audit.log({
+        actorId: userId,
+        action: 'ATTEMPT_LIMIT_HIT',
+        targetType: 'question',
+        targetId: questionId,
+        metadata: { attemptLimit },
+      });
+      throw new ForbiddenException(
+        `Lineage attempt limit (${attemptLimit}) reached; please write a different question`,
+      );
+    }
+
+    // 5. Per-examiner submission rate limits (per minute & per day)
+    const oneMinAgo = new Date(now.getTime() - 60_000);
+    const oneDayAgo = new Date(now.getTime() - 86400_000);
+    const [minCount, dayCount] = await Promise.all([
+      this.prisma.auditEvent.count({
+        where: { actorId: userId, action: 'QUESTION_SUBMITTED', timestamp: { gte: oneMinAgo } },
+      }),
+      this.prisma.auditEvent.count({
+        where: { actorId: userId, action: 'QUESTION_SUBMITTED', timestamp: { gte: oneDayAgo } },
+      }),
+    ]);
+    if (minCount >= ratePerMin || dayCount >= ratePerDay) {
+      await this.audit.log({
+        actorId: userId,
+        action: 'RATE_LIMIT_HIT',
+        targetType: 'examiner',
+        targetId: userId,
+        metadata: { minCount, ratePerMin, dayCount, ratePerDay },
+      });
+      throw new HttpException('Submission rate limit exceeded', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     // If justification is provided for a past-paper match, store it encrypted
@@ -409,33 +533,133 @@ export class QuestionsService {
           pastPaperCitation: pastPaperCitation || null,
         },
       });
-
-      await this.audit.log({
-        actorId: userId,
-        action: 'JUSTIFICATION_SUBMITTED',
-        targetType: 'question_version',
-        targetId: currentVersion.id,
-        metadata: { versionNo: currentVersion.versionNo, hasCitation: !!pastPaperCitation },
-      });
     }
 
-    await this.prisma.questionVersion.update({
-      where: { id: currentVersion.id },
-      data: { status: 'SUBMITTED' },
+    // 6. Atomic cap check & state transition in ONE transaction locking the assignment row (Section 4a)
+    const capPercent = policy?.examinerShareCapPercent ?? 10;
+    const multiplier = policy?.bankMultiplier ?? 10;
+    const paperCount = policy?.paperQuestionCount ?? 45;
+
+    await this.prisma.$transaction(async (tx) => {
+      // Lock the examiner's assignment row
+      await tx.$queryRaw`SELECT id FROM examiner_assignments WHERE id = ${assignment.id}::uuid FOR UPDATE`;
+
+      const activeStatuses = ['SUBMITTED', 'SCREENING', 'AI_REVIEW', 'APPROVED'] as const;
+      const [examinerRows, subjectRows] = await Promise.all([
+        tx.questionVersion.findMany({
+          where: {
+            authorId: userId,
+            supersededAt: null,
+            retiredById: null,
+            status: { in: [...activeStatuses] },
+            question: { subjectId: question.subjectId },
+          },
+          select: { questionId: true },
+        }),
+        tx.questionVersion.findMany({
+          where: {
+            supersededAt: null,
+            retiredById: null,
+            status: { in: [...activeStatuses] },
+            question: { subjectId: question.subjectId },
+          },
+          select: { questionId: true },
+        }),
+      ]);
+
+      const examinerActiveLineages = new Set(examinerRows.map((r) => r.questionId)).size;
+      const subjectActiveLineages = new Set(subjectRows.map((r) => r.questionId)).size;
+
+      const capMetrics = computeCapMetrics({
+        examinerShareCapPercent: capPercent,
+        bankMultiplier: multiplier,
+        paperQuestionCount: paperCount,
+        activeLineagesCount: subjectActiveLineages,
+      });
+
+      if (examinerActiveLineages >= capMetrics.maxPerExaminer) {
+        await this.audit.log({
+          actorId: userId,
+          action: 'SUBMISSION_BLOCKED_CAP',
+          targetType: 'question',
+          targetId: questionId,
+          metadata: {
+            examinerActiveLineages,
+            maxPerExaminer: capMetrics.maxPerExaminer,
+            subjectId: question.subjectId,
+          },
+        });
+        throw new BadRequestException(
+          `Examiner share cap reached: ${examinerActiveLineages}/${capMetrics.maxPerExaminer} active lineages in this subject`,
+        );
+      }
+
+      await tx.lineageLock.upsert({
+        where: { questionId },
+        create: { questionId, attemptCount: 1, isLocked: false },
+        update: { attemptCount: { increment: 1 } },
+      });
+
+      await tx.questionVersion.update({
+        where: { id: currentVersion.id },
+        data: { status: 'SUBMITTED' },
+      });
     });
 
     await this.audit.log({
       actorId: userId,
-      action: 'QUESTION_SUBMIT',
+      action: 'QUESTION_SUBMITTED',
       targetType: 'question',
       targetId: questionId,
-      metadata: { versionNo: currentVersion.versionNo },
+      metadata: { versionNo: currentVersion.versionNo, subjectId: question.subjectId },
     });
 
     // Automatically trigger originality screening job
     await this.screeningQueue.enqueue(currentVersion.id);
 
     return { id: questionId, status: 'SUBMITTED' };
+  }
+
+  /**
+   * Retire an APPROVED version (author request, only if not in a SEALED/RELEASING/RELEASED paper).
+   */
+  async retireApprovedVersion(questionId: string, versionNo: number, userId: string) {
+    const question = await this.prisma.question.findUniqueOrThrow({
+      where: { id: questionId },
+      include: {
+        subject: true,
+        versions: { where: { versionNo } },
+      },
+    });
+    if (question.authorId !== userId) {
+      throw new ForbiddenException('You can only retire your own questions');
+    }
+    const version = question.versions[0];
+    if (!version || version.status !== 'APPROVED') {
+      throw new BadRequestException('Only APPROVED versions can be retired');
+    }
+
+    const activePapers = await this.prisma.paper.count({
+      where: {
+        examId: question.subject.examId,
+        status: { in: ['SEALED', 'RELEASING', 'RELEASED'] },
+      },
+    });
+    if (activePapers > 0) {
+      throw new ForbiddenException(
+        'Cannot retire an approved version while a SEALED, RELEASING, or RELEASED paper exists for this exam',
+      );
+    }
+
+    await this.prisma.questionVersion.update({
+      where: { id: version.id },
+      data: {
+        status: 'RETIRED',
+        retiredById: userId,
+        retirementReason: 'AUTHOR_RETIRED',
+      },
+    });
+    return { questionId, versionNo, status: 'RETIRED' };
   }
 
   /**
