@@ -117,7 +117,9 @@ model Exam {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(255)
   description String?  @db.Text
-  isActive    Boolean  @default(true) @map("is_active")
+  aiIntakeStatus      String   @default("NOT_CALIBRATED") @map("ai_intake_status") @db.VarChar(32)
+  activeCalibrationId String?  @map("active_calibration_id") @db.Uuid
+  isActive            Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -185,6 +187,7 @@ enum QuestionStatusEnum {
   DRAFT
   SUBMITTED
   SCREENING
+  AI_REVIEW
   DUPLICATE_FLAGGED
   READY_FOR_REVIEW
   UNDER_REVIEW
@@ -192,6 +195,8 @@ enum QuestionStatusEnum {
   MODERATION
   APPROVED
   REJECTED
+  REJECTED_DUPLICATE
+  REJECTED_BY_AI
   WITHDRAWN
   RETIRED
 
@@ -300,9 +305,12 @@ model QuestionVersion {
   aiAutonomousApproved       Boolean            @default(false) @map("ai_autonomous_approved")
   aiReviewStatus             String?            @map("ai_review_status") @db.VarChar(32)
 
-  // Difficulty Derivation
+  // Difficulty Derivation & Intake Redesign
+  lineageId                  String?            @map("lineage_id") @db.Uuid
+  authorHandle               String?            @map("author_handle") @db.VarChar(64)
   finalDifficulty            Float?             @map("final_difficulty")
   finalTimeSeconds           Int?               @map("final_time_seconds")
+  finalDifficultySource      String?            @map("final_difficulty_source") @db.VarChar(32)
   difficultySource           String?            @default("EXPERT_RATING") @map("difficulty_source") @db.VarChar(32)
   difficultyDerivationMethod String?            @map("difficulty_derivation_method") @db.VarChar(64)
   difficultySetById          String?            @map("difficulty_set_by_id") @db.Uuid
@@ -356,6 +364,24 @@ model ApprovalPolicy {
   aiSpreadToleranceDifficulty    Float    @default(25) @map("ai_spread_tolerance_difficulty")
   aiSpreadToleranceTimePercent   Float    @default(30) @map("ai_spread_tolerance_time_percent")
   aiFailureBehavior              String   @default("HOLD") @map("ai_failure_behavior") @db.VarChar(32)
+  // Intake Redesign Policy Fields (Section 4, 5.4, 7)
+  examinerShareCapPercent        Int      @default(10) @map("examiner_share_cap_percent")
+  bankMultiplier                 Int      @default(10) @map("bank_multiplier")
+  paperQuestionCount             Int?     @map("paper_question_count")
+  requireTwoAdminSelection       Boolean  @default(true) @map("require_two_admin_selection")
+  duplicateMediumAction          String   @default("REJECT") @map("duplicate_medium_action") @db.VarChar(16)
+  aiRunsSolve                    Int      @default(3) @map("ai_runs_solve")
+  minKeyAgreement                Int      @default(3) @map("min_key_agreement")
+  stabilityMin                   Int      @default(3) @map("stability_min")
+  topicConfidenceMin             Float    @default(0.8) @map("topic_confidence_min")
+  difficultyGapTolerance         Float    @default(30) @map("difficulty_gap_tolerance")
+  flagActions                    Json?    @map("flag_actions") @db.JsonB
+  perLineageAttemptLimit         Int      @default(5) @map("per_lineage_attempt_limit")
+  submissionRatePerMin           Int      @default(5) @map("submission_rate_per_min")
+  submissionRatePerDay           Int      @default(50) @map("submission_rate_per_day")
+  minWrongKeyDetectionRate       Float    @default(0.90) @map("min_wrong_key_detection_rate")
+  maxFalseRejectRate             Float    @default(0.15) @map("max_false_reject_rate")
+  rejectedDocRetentionDays       Int      @default(30) @map("rejected_doc_retention_days")
   effectiveFrom                 DateTime @default(now()) @map("effective_from")
   proposedById               String            @map("proposed_by_id") @db.Uuid
   approvedById               String?           @map("approved_by_id") @db.Uuid
@@ -764,7 +790,9 @@ model CustodianGroup {
   description String?  @db.Text
   n           Int
   k           Int
-  isActive    Boolean  @default(true) @map("is_active")
+  aiIntakeStatus      String   @default("NOT_CALIBRATED") @map("ai_intake_status") @db.VarChar(32)
+  activeCalibrationId String?  @map("active_calibration_id") @db.Uuid
+  isActive            Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
 
   members            CustodianGroupMember[]
@@ -1057,4 +1085,250 @@ model AiExposureRecord {
   @@index([questionVersionId])
   @@index([providerType])
   @@map("ai_exposure_records")
+}
+
+
+// ── Intake Redesign: Examiner Registration, Selection, Quarantine, AI Intake, Calibration ──
+
+model ExaminerProfile {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @unique @map("user_id") @db.Uuid
+  fullName              String    @map("full_name") @db.VarChar(255)
+  email                 String    @unique @db.VarChar(255)
+  phone                 String    @db.VarChar(64)
+  institution           String    @db.VarChar(255)
+  designation           String    @db.VarChar(255)
+  highestDegree         String    @map("highest_degree") @db.VarChar(128)
+  highestField          String    @map("highest_field") @db.VarChar(128)
+  highestInstitution    String    @map("highest_institution") @db.VarChar(255)
+  highestYear           Int       @map("highest_year")
+  yearsExperience       Int       @map("years_experience")
+  subjectsOfExpertise   Json      @map("subjects_of_expertise") @db.JsonB
+  priorExperience       String?   @map("prior_experience") @db.Text
+  optionalLinks         Json?     @map("optional_links") @db.JsonB
+  coachingAffiliation   Boolean   @default(false) @map("coaching_affiliation")
+  coachingDetails       String?   @map("coaching_details") @db.Text
+  status                String    @default("EMAIL_UNVERIFIED") @db.VarChar(32) // EMAIL_UNVERIFIED | SUBMITTED | VERIFIED | REJECTED
+  rejectionReason       String?   @map("rejection_reason") @db.Text
+  verifiedById          String?   @map("verified_by_id") @db.Uuid
+  verifiedAt            DateTime? @map("verified_at")
+  emailVerifiedAt       DateTime? @map("email_verified_at")
+  quarantined           Boolean   @default(false)
+  quarantinedAt         DateTime? @map("quarantined_at")
+  quarantinedReason     String?   @map("quarantined_reason") @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  documents             ExaminerDocument[]
+  consents              ConsentRecord[]
+  verificationTokens    ExaminerVerificationToken[]
+
+  @@index([status])
+  @@index([quarantined])
+  @@map("examiner_profiles")
+}
+
+model ExaminerVerificationToken {
+  id                String    @id @default(uuid()) @db.Uuid
+  examinerProfileId String    @map("examiner_profile_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt         DateTime  @map("expires_at")
+  usedAt            DateTime? @map("used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  profile ExaminerProfile @relation(fields: [examinerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([examinerProfileId])
+  @@map("examiner_verification_tokens")
+}
+
+model ExaminerDocument {
+  id                   String    @id @default(uuid()) @db.Uuid
+  examinerProfileId    String    @map("examiner_profile_id") @db.Uuid
+  docType              String    @map("doc_type") @db.VarChar(32) // QUALIFICATION_PROOF | IDENTITY_PROOF
+  originalFilename     String    @map("original_filename") @db.VarChar(255)
+  mimeType             String    @map("mime_type") @db.VarChar(64)
+  sizeBytes            Int       @map("size_bytes")
+  sha256               String    @db.VarChar(64)
+  objectKey            String    @map("object_key") @db.VarChar(512)
+  wrappedKey           Bytes     @map("wrapped_key")
+  nonce                Bytes     @db.ByteA
+  tag                  Bytes     @db.ByteA
+  keyId                String    @map("key_id") @db.VarChar(64)
+  retentionDeleteAfter DateTime? @map("retention_delete_after")
+  deletedAt            DateTime? @map("deleted_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  profile ExaminerProfile @relation(fields: [examinerProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([examinerProfileId, docType])
+  @@index([retentionDeleteAfter])
+  @@map("examiner_documents")
+}
+
+model ConsentRecord {
+  id                String   @id @default(uuid()) @db.Uuid
+  examinerProfileId String   @map("examiner_profile_id") @db.Uuid
+  consentType       String   @map("consent_type") @db.VarChar(64) // CONFIDENTIALITY_UNDERTAKING | DATA_PROCESSING_CONSENT
+  version           String   @db.VarChar(32)
+  acceptedAt        DateTime @default(now()) @map("accepted_at")
+  ipHash            String?  @map("ip_hash") @db.VarChar(64)
+
+  profile ExaminerProfile @relation(fields: [examinerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([examinerProfileId])
+  @@map("consent_records")
+}
+
+model ExaminerAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  examId       String   @map("exam_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  examinerId   String   @map("examiner_id") @db.Uuid
+  status       String   @default("ACTIVE") @db.VarChar(32) // ACTIVE | SUSPENDED | ENDED
+  selectedById String   @map("selected_by_id") @db.Uuid
+  approvedById String?  @map("approved_by_id") @db.Uuid
+  selectedAt   DateTime @default(now()) @map("selected_at")
+  validFrom    DateTime @map("valid_from")
+  validTo      DateTime @map("valid_to")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([examId, subjectId, examinerId])
+  @@index([examinerId, status])
+  @@index([examId, subjectId])
+  @@map("examiner_assignments")
+}
+
+model ExaminerSelectionProposal {
+  id              String    @id @default(uuid()) @db.Uuid
+  examId          String    @map("exam_id") @db.Uuid
+  subjectId       String    @map("subject_id") @db.Uuid
+  examinerId      String    @map("examiner_id") @db.Uuid
+  validFrom       DateTime  @map("valid_from")
+  validTo         DateTime  @map("valid_to")
+  proposerId      String    @map("proposer_id") @db.Uuid
+  approverId      String?   @map("approver_id") @db.Uuid
+  status          String    @default("PENDING") @db.VarChar(32) // PENDING | APPROVED | REJECTED
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
+  approvedAt      DateTime? @map("approved_at")
+
+  @@index([examId, subjectId, status])
+  @@map("examiner_selection_proposals")
+}
+
+model QuarantineRecord {
+  id               String    @id @default(uuid()) @db.Uuid
+  examinerId       String    @map("examiner_id") @db.Uuid
+  action           String    @db.VarChar(32) // QUARANTINE | UNQUARANTINE
+  reason           String    @db.Text
+  proposedById     String    @map("proposed_by_id") @db.Uuid
+  approvedById     String?   @map("approved_by_id") @db.Uuid
+  status           String    @default("PENDING") @db.VarChar(32) // PENDING | APPLIED | REJECTED
+  sealedPaperCount Int       @default(0) @map("sealed_paper_count")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  appliedAt        DateTime? @map("applied_at")
+
+  @@index([examinerId, status])
+  @@map("quarantine_records")
+}
+
+model LineageLock {
+  id           String    @id @default(uuid()) @db.Uuid
+  questionId   String    @unique @map("question_id") @db.Uuid
+  attemptCount Int       @default(0) @map("attempt_count")
+  isLocked     Boolean   @default(false) @map("is_locked")
+  lockedAt     DateTime? @map("locked_at")
+  lockReason   String?   @map("lock_reason") @db.VarChar(255)
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("lineage_locks")
+}
+
+model AiIntakeRun {
+  id                    String   @id @default(uuid()) @db.Uuid
+  questionVersionId     String   @map("question_version_id") @db.Uuid
+  modelId               String   @map("model_id") @db.VarChar(128)
+  modelDigest           String   @map("model_digest") @db.VarChar(128)
+  promptTemplateVersion String   @map("prompt_template_version") @db.VarChar(64)
+  paramsHash            String   @map("params_hash") @db.VarChar(64)
+  policySnapshotId      String   @map("policy_snapshot_id") @db.Uuid
+  agreementCount        Int      @map("agreement_count")
+  modalFrequency        Int      @map("modal_frequency")
+  aiSolveRuns           Int      @map("ai_solve_runs")
+  aiDifficultyMedian    Float?   @map("ai_difficulty_median")
+  aiTimeMedian          Int?     @map("ai_time_median")
+  flagCodes             Json     @map("flag_codes") @db.JsonB
+  aiChosenOption        String?  @map("ai_chosen_option") @db.VarChar(32)
+  outcome               String   @db.VarChar(16) // APPROVE | REJECT | HOLD
+  reasonCodes           Json     @map("reason_codes") @db.JsonB
+  errorCode             String?  @map("error_code") @db.VarChar(64)
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  rationales AiIntakeRationale[]
+
+  @@index([questionVersionId])
+  @@map("ai_intake_runs")
+}
+
+model AiIntakeRationale {
+  id                  String   @id @default(uuid()) @db.Uuid
+  intakeRunId         String   @map("intake_run_id") @db.Uuid
+  encryptedRationales Bytes    @map("encrypted_rationales")
+  nonce               Bytes    @db.ByteA
+  tag                 Bytes    @db.ByteA
+  wrappedKey          Bytes    @map("wrapped_key")
+  keyId               String   @map("key_id") @db.VarChar(64)
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  intakeRun AiIntakeRun @relation(fields: [intakeRunId], references: [id], onDelete: Cascade)
+
+  @@index([intakeRunId])
+  @@map("ai_intake_rationales")
+}
+
+model AiIntakeApproval {
+  id                    String   @id @default(uuid()) @db.Uuid
+  questionId            String   @map("question_id") @db.Uuid
+  versionNo             Int      @map("version_no")
+  contentCommitment     String   @map("content_commitment") @db.VarChar(128)
+  modelId               String   @map("model_id") @db.VarChar(128)
+  modelDigest           String   @map("model_digest") @db.VarChar(128)
+  promptTemplateVersion String   @map("prompt_template_version") @db.VarChar(64)
+  policySnapshotId      String   @map("policy_snapshot_id") @db.Uuid
+  mechanicalResults     Json     @map("mechanical_results") @db.JsonB
+  decisionInputs        Json     @map("decision_inputs") @db.JsonB
+  finalDifficulty       Float    @map("final_difficulty")
+  finalTimeSeconds      Int      @map("final_time_seconds")
+  difficultySource      String   @default("COMBINED_ESTIMATE") @map("difficulty_source") @db.VarChar(32)
+  timestamp             DateTime @default(now())
+  signature             String   @db.VarChar(512)
+
+  @@unique([questionId, versionNo])
+  @@index([policySnapshotId])
+  @@map("ai_intake_approvals")
+}
+
+model AiCalibrationReport {
+  id                              String    @id @default(uuid()) @db.Uuid
+  examId                          String    @map("exam_id") @db.Uuid
+  modelId                         String    @map("model_id") @db.VarChar(128)
+  modelDigest                     String    @map("model_digest") @db.VarChar(128)
+  promptTemplateVersion           String    @map("prompt_template_version") @db.VarChar(64)
+  minWrongKeyDetectionRate        Float     @map("min_wrong_key_detection_rate")
+  maxFalseRejectRate              Float     @map("max_false_reject_rate")
+  measuredWrongKeyDetectionRate   Float     @map("measured_wrong_key_detection_rate")
+  measuredFalseRejectRate         Float     @map("measured_false_reject_rate")
+  reportJson                      Json      @map("report_json") @db.JsonB
+  reportMarkdown                  String    @map("report_markdown") @db.Text
+  isDemo                          Boolean   @default(false) @map("is_demo")
+  status                          String    @default("PENDING") @db.VarChar(32) // PENDING | APPROVED | REJECTED
+  importedById                    String    @map("imported_by_id") @db.Uuid
+  approvedById                    String?   @map("approved_by_id") @db.Uuid
+  approvedAt                      DateTime? @map("approved_at")
+  createdAt                       DateTime  @default(now()) @map("created_at")
+
+  @@index([examId, status])
+  @@map("ai_calibration_reports")
 }
