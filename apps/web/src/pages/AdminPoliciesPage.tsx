@@ -20,12 +20,6 @@ import {
   Clock,
 } from '../lib/icons';
 
-const formatAiReviewMode = (mode?: string) => {
-  if (mode === 'AI_ONLY') return 'AI Only (No Human Reviewers)';
-  if (mode === 'AI_THEN_HUMAN') return 'AI + Human Review';
-  return 'Human Only (No AI Reviewer)';
-};
-
 export const AdminPoliciesPage: React.FC = () => {
   const { user } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'policies' | 'originality' | 'corpus'>('policies');
@@ -44,12 +38,12 @@ export const AdminPoliciesPage: React.FC = () => {
 
   // Propose New Policy form state
   const [showProposeModal, setShowProposeModal] = useState<boolean>(false);
-  const [requiredReviewers, setRequiredReviewers] = useState<number>(2);
-  const [difficultyTolerance, setDifficultyTolerance] = useState<number>(20);
-  const [requireBlindSolve, setRequireBlindSolve] = useState<boolean>(true);
-  const [requireModerator, setRequireModerator] = useState<boolean>(true);
-  const [requireLanguageReview, setRequireLanguageReview] = useState<boolean>(true);
-  const [maxReviewDays, setMaxReviewDays] = useState<number>(7);
+  const [examinerShareCapPercent, setExaminerShareCapPercent] = useState<number>(10);
+  const [bankMultiplier, setBankMultiplier] = useState<number>(10);
+  const [paperQuestionCount, setPaperQuestionCount] = useState<number>(45);
+  const [aiRunsSolve, setAiRunsSolve] = useState<number>(3);
+  const [minKeyAgreement, setMinKeyAgreement] = useState<number>(3);
+  const [difficultyTolerance, setDifficultyTolerance] = useState<number>(30);
   const [exactMatchThreshold, setExactMatchThreshold] = useState<number>(1.0);
   const [highSimilarityThreshold, setHighSimilarityThreshold] = useState<number>(0.85);
   const [mediumSimilarityThreshold, setMediumSimilarityThreshold] = useState<number>(0.60);
@@ -72,12 +66,7 @@ export const AdminPoliciesPage: React.FC = () => {
         setPolicies(data.data);
         const active = data.data.find((p) => p.isActive);
         if (active) {
-          setRequiredReviewers(active.requiredReviewers ?? 2);
           setDifficultyTolerance(active.difficultyTolerance ?? 20);
-          setMaxReviewDays(active.maxReviewDays ?? 7);
-          setRequireBlindSolve(active.requireBlindSolve ?? true);
-          setRequireModerator(active.requireModerator ?? true);
-          setRequireLanguageReview(active.requireLanguageReview ?? true);
           setExactMatchThreshold(active.exactMatchThreshold ?? 1.0);
           setHighSimilarityThreshold(active.highSimilarityThreshold ?? 0.85);
           setMediumSimilarityThreshold(active.mediumSimilarityThreshold ?? 0.60);
@@ -135,12 +124,12 @@ export const AdminPoliciesPage: React.FC = () => {
       const data = await apiRequest<{ success: boolean; message?: string }>('/policies/propose', {
         method: 'POST',
         body: JSON.stringify({
-          requiredReviewers,
-          difficultyTolerance,
-          requireBlindSolve,
-          requireModerator,
-          requireLanguageReview,
-          maxReviewDays,
+          examinerShareCapPercent,
+          bankMultiplier,
+          paperQuestionCount,
+          aiRunsSolve,
+          minKeyAgreement,
+          difficultyGapTolerance: difficultyTolerance,
           exactMatchThreshold,
           highSimilarityThreshold,
           mediumSimilarityThreshold,
@@ -316,8 +305,7 @@ export const AdminPoliciesPage: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="font-bold text-xs text-amber-950">
-                      Pending Proposal v{pendingProposal.version} — {formatAiReviewMode(pendingProposal.aiReviewMode)} ({pendingProposal.requiredReviewers} Human Reviewers, ±{pendingProposal.difficultyTolerance}pts)
-                    </span>
+                      Pending Proposal v{pendingProposal.version} — Cap {pendingProposal.examinerShareCapPercent ?? 10}%, {pendingProposal.bankMultiplier ?? 10}× Bank, {pendingProposal.minKeyAgreement ?? 3}/{pendingProposal.aiRunsSolve ?? 3} Key Agreement</span>
                     <span className="text-[10px] font-semibold bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold border border-amber-300">
                       Awaiting 2nd Admin
                     </span>
@@ -325,11 +313,9 @@ export const AdminPoliciesPage: React.FC = () => {
                   <div className="flex items-center space-x-3 text-[11px] text-amber-800 mt-0.5 font-medium">
                     <span>By {pendingProposal.proposedBy?.name || 'Admin'}</span>
                     <span>•</span>
-                    <span>SLA: {pendingProposal.maxReviewDays}d</span>
+                    <span>Cap: {pendingProposal.examinerShareCapPercent ?? 10}%</span>
                     <span>•</span>
-                    <span>Blind Solve: {pendingProposal.requireBlindSolve ? 'Yes' : 'No'}</span>
-                    <span>•</span>
-                    <span>Moderator: {pendingProposal.requireModerator ? 'Yes' : 'No'}</span>
+                    <span>Multiplier: {pendingProposal.bankMultiplier ?? 10}×</span>
                   </div>
                 </div>
               </div>
@@ -378,7 +364,7 @@ export const AdminPoliciesPage: React.FC = () => {
                 <div className="flex items-center space-x-2">
                   <span className="inline-flex items-center text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
                     <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                    Active (Dual-Approved) • {formatAiReviewMode(activePolicy.aiReviewMode)}
+                    Active (Dual-Approved) • Local AI Intake
                   </span>
                 </div>
               </div>
@@ -387,16 +373,13 @@ export const AdminPoliciesPage: React.FC = () => {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/80 space-y-0.5">
                   <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
-                    Review Protocol
-                  </span>
+                    Examiner Share Cap</span>
                   <div className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
                     <Users className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                    <span>
-                      {activePolicy.requiredReviewers === 1 ? '1 Reviewer (Fast-Track)' : `${activePolicy.requiredReviewers} Reviewers`}
-                    </span>
+                    <span>{activePolicy.examinerShareCapPercent ?? 10}% Max / Examiner</span>
                   </div>
                   <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
-                    {formatAiReviewMode(activePolicy.aiReviewMode)}
+                    Min Examiners: {Math.ceil(100 / (activePolicy.examinerShareCapPercent ?? 10))}
                   </span>
                 </div>
 
@@ -412,11 +395,10 @@ export const AdminPoliciesPage: React.FC = () => {
 
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200/80 space-y-0.5">
                   <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
-                    Turnaround SLA
-                  </span>
+                    Bank Multiplier</span>
                   <div className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
                     <Clock className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                    <span>{activePolicy.maxReviewDays} Days Max</span>
+                    <span>{activePolicy.bankMultiplier ?? 10}× Section Count</span>
                   </div>
                 </div>
 
@@ -494,8 +476,8 @@ export const AdminPoliciesPage: React.FC = () => {
                 <thead className="bg-slate-100 text-[11px] uppercase font-bold text-slate-700 border-b border-slate-200">
                   <tr>
                     <th className="px-5 py-3">Version</th>
-                    <th className="px-5 py-3">Protocol</th>
-                    <th className="px-5 py-3">Tolerance & SLA</th>
+                    <th className="px-5 py-3">Cap &amp; Bank</th>
+                    <th className="px-5 py-3">AI Intake</th>
                     <th className="px-5 py-3">Enforcements</th>
                     <th className="px-5 py-3">Status</th>
                     <th className="px-5 py-3 text-right">Action</th>
@@ -518,38 +500,15 @@ export const AdminPoliciesPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-5 py-3">
-                          <span className="font-bold text-xs text-slate-900 block">
-                            {p.requiredReviewers === 1 ? '1 Reviewer' : `${p.requiredReviewers} Reviewers`}
-                          </span>
-                          <span
-                            className={`inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                              p.aiReviewMode === 'AI_ONLY'
-                                ? 'bg-red-50 text-red-700 border-red-200'
-                                : p.aiReviewMode === 'AI_THEN_HUMAN'
-                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {formatAiReviewMode(p.aiReviewMode)}
-                          </span>
-                          {p.aiReviewMode && p.aiReviewMode !== 'HUMAN_ONLY' && (
-                            <span className="block text-[10px] text-slate-500 mt-0.5">
-                              AI-Gen Human Review: {p.aiGeneratedHumanReviewers ?? 2}
-                            </span>
-                          )}
+                          <span className="font-bold text-xs text-slate-900 block">Cap: {p.examinerShareCapPercent ?? 10}%</span>
+                          <span className="text-[10px] text-slate-500">{p.bankMultiplier ?? 10}× Bank</span>
                         </td>
                         <td className="px-5 py-3 space-y-0.5">
-                          <span className="block font-semibold text-slate-800">
-                            ±{p.difficultyTolerance} pts
-                          </span>
-                          <span className="block text-slate-500 text-[11px]">
-                            {p.maxReviewDays}d SLA
-                          </span>
+                          <span className="block font-semibold text-slate-800">Key: {p.minKeyAgreement ?? 3}/{p.aiRunsSolve ?? 3}</span>
+                          <span className="block text-slate-500 text-[11px]">Gap ±{p.difficultyGapTolerance ?? p.difficultyTolerance ?? 30} pts</span>
                         </td>
                         <td className="px-5 py-3 text-[11px] space-y-0.5">
-                          <span className="block text-slate-700">
-                            Blind Solve: {p.requireBlindSolve ? 'On' : 'Off'} · Mod: {p.requireModerator ? 'Yes' : 'No'}
-                          </span>
+                          <span className="block text-slate-700">Min Examiners: {Math.ceil(100 / (p.examinerShareCapPercent ?? 10))}</span>
                           <span className="block text-slate-500">
                             Cutoff: ≥{(p.highSimilarityThreshold * 100).toFixed(0)}%
                           </span>
@@ -808,215 +767,38 @@ export const AdminPoliciesPage: React.FC = () => {
 
               {/* Modal Body */}
               <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
-                {/* Section 1: Reviewer Workflow Architecture */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                    1. Reviewer Protocol
-                  </label>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {/* Option 1: 1 Reviewer Fast-Track */}
-                    <div
-                      onClick={() => setRequiredReviewers(1)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                        requiredReviewers === 1
-                          ? 'border-black bg-slate-50 ring-2 ring-black shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center space-x-1.5">
-                          <Users className="w-4 h-4 text-slate-700" />
-                          <span className="text-xs font-bold text-slate-900">1 Reviewer (Fast-Track)</span>
-                        </div>
-                        <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded">
-                          Direct
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-snug">
-                        Single blind solve. Direct admission if author key matches.
-                      </p>
+                {/* Section 1: Share Caps & Bank Size */}
+                <div className="space-y-3">
+                  <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">1. Examiner Share Cap &amp; Bank Multiplier</label>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">Share Cap (%)</span>
+                      <input type="number" min={1} max={50} value={examinerShareCapPercent} onChange={(e) => setExaminerShareCapPercent(Math.max(1, Math.min(50, Number(e.target.value) || 10)))} className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold bg-white" />
+                      {examinerShareCapPercent > 10 && <span className="text-[10px] text-amber-700 font-semibold block">Warning: cap &gt; 10% increases leak exposure</span>}
                     </div>
-
-                    {/* Option 2: 2 Reviewers Consensus */}
-                    <div
-                      onClick={() => setRequiredReviewers(2)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                        requiredReviewers >= 2
-                          ? 'border-black bg-slate-50 ring-2 ring-black shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center space-x-1.5">
-                          <Scale className="w-4 h-4 text-slate-700" />
-                          <span className="text-xs font-bold text-slate-900">2 Reviewers (Consensus)</span>
-                        </div>
-                        <span className="text-[10px] font-semibold bg-red-100 text-red-800 px-1.5 py-0.2 rounded">
-                          Calibrated
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 leading-snug">
-                        Dual blind solves. Auto-promoted if difficulty consensus matches.
-                      </p>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">Bank Multiplier</span>
+                      <input type="number" min={1} max={50} value={bankMultiplier} onChange={(e) => setBankMultiplier(Math.max(1, Number(e.target.value) || 10))} className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold bg-white" />
+                    </div>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">Section Question Count</span>
+                      <input type="number" min={1} value={paperQuestionCount} onChange={(e) => setPaperQuestionCount(Math.max(1, Number(e.target.value) || 45))} className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold bg-white" />
                     </div>
                   </div>
-
-                  {/* Reviewer Panel Size */}
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs">
-                    <span className="font-semibold text-slate-700 text-[11px]">Panel Size:</span>
-                    <div className="flex items-center space-x-1">
-                      {[1, 2, 3, 4, 5].map((num) => (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setRequiredReviewers(num)}
-                          className={`w-6 h-6 text-xs font-bold rounded transition-colors ${
-                            requiredReviewers === num
-                              ? 'bg-black text-white'
-                              : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="p-3 bg-slate-900 text-white rounded-xl text-xs flex flex-wrap gap-4 justify-between">
+                    <span>Target Bank: <strong>{bankMultiplier * paperQuestionCount}</strong></span>
+                    <span>Max / Examiner: <strong>{Math.floor((examinerShareCapPercent * bankMultiplier * paperQuestionCount) / 100)}</strong></span>
+                    <span>Min Examiners: <strong>{Math.ceil(100 / examinerShareCapPercent)}</strong></span>
                   </div>
-                </div>
-
-                {/* Section 2: Tolerance & SLA */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                    2. Tolerance & Review Turnaround
-                  </label>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {/* Tolerance */}
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">Difficulty Tolerance</span>
-                        <span className="px-1.5 py-0.5 rounded bg-black text-white text-[11px] font-bold">
-                          ±{difficultyTolerance} pts
-                        </span>
-                      </div>
-
-                      <input
-                        type="range"
-                        min="5"
-                        max="50"
-                        step="5"
-                        value={difficultyTolerance}
-                        onChange={(e) => setDifficultyTolerance(parseInt(e.target.value, 10))}
-                        className="w-full accent-red-600 cursor-pointer h-1.5 bg-slate-200 rounded"
-                      />
-
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <button
-                          type="button"
-                          onClick={() => setDifficultyTolerance(10)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${difficultyTolerance === 10 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          ±10 Strict
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDifficultyTolerance(20)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${difficultyTolerance === 20 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          ±20 Standard
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDifficultyTolerance(30)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${difficultyTolerance === 30 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          ±30 Relaxed
-                        </button>
-                      </div>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">AI Blind Solves (N)</span>
+                      <input type="number" min={1} max={7} value={aiRunsSolve} onChange={(e) => setAiRunsSolve(Math.max(1, Number(e.target.value) || 3))} className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold bg-white" />
                     </div>
-
-                    {/* Review SLA Days */}
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">Turnaround SLA</span>
-                        <span className="px-1.5 py-0.5 rounded bg-black text-white text-[11px] font-bold">
-                          {maxReviewDays} Days
-                        </span>
-                      </div>
-
-                      <input
-                        type="range"
-                        min="1"
-                        max="30"
-                        step="1"
-                        value={maxReviewDays}
-                        onChange={(e) => setMaxReviewDays(parseInt(e.target.value, 10))}
-                        className="w-full accent-red-600 cursor-pointer h-1.5 bg-slate-200 rounded"
-                      />
-
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <button
-                          type="button"
-                          onClick={() => setMaxReviewDays(3)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${maxReviewDays === 3 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          3 Days
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMaxReviewDays(7)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${maxReviewDays === 7 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          7 Days (Default)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMaxReviewDays(14)}
-                          className={`px-2 py-0.5 rounded font-medium transition-colors ${maxReviewDays === 14 ? 'bg-black text-white font-bold' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}
-                        >
-                          14 Days
-                        </button>
-                      </div>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <span className="text-xs font-bold text-slate-800 block">Min Key Agreement</span>
+                      <input type="number" min={1} max={aiRunsSolve} value={minKeyAgreement} onChange={(e) => setMinKeyAgreement(Math.max(1, Math.min(aiRunsSolve, Number(e.target.value) || 3)))} className="w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold bg-white" />
                     </div>
-                  </div>
-                </div>
-
-                {/* Section 3: Governance & Security Controls */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                    3. Governance Controls
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <label className="flex items-center space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={requireBlindSolve}
-                        onChange={(e) => setRequireBlindSolve(e.target.checked)}
-                        className="rounded border-slate-300 text-black focus:ring-black w-3.5 h-3.5"
-                      />
-                      <span className="text-xs font-bold text-slate-800">Enforce Blind Solve</span>
-                    </label>
-
-                    <label className="flex items-center space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={requireModerator}
-                        onChange={(e) => setRequireModerator(e.target.checked)}
-                        className="rounded border-slate-300 text-black focus:ring-black w-3.5 h-3.5"
-                      />
-                      <span className="text-xs font-bold text-slate-800">Moderator Sign-off</span>
-                    </label>
-
-                    <label className="flex items-center space-x-2 p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={requireLanguageReview}
-                        onChange={(e) => setRequireLanguageReview(e.target.checked)}
-                        className="rounded border-slate-300 text-black focus:ring-black w-3.5 h-3.5"
-                      />
-                      <span className="text-xs font-bold text-slate-800">Translation Parity</span>
-                    </label>
                   </div>
                 </div>
 
