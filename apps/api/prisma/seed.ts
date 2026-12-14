@@ -23,7 +23,21 @@ function makeCommitment(stem: string) {
 }
 
 async function main() {
-  console.log('Seeding ExamVault synthetic NEET-style dataset...');
+  console.log('Deactivating legacy JEE exam data & seeding ExamVault NEET-style dataset...');
+
+  // Deactivate old exams/subjects/policies & supersede old versions (append-only tables are never deleted)
+  await prisma.exam.updateMany({ data: { isActive: false } });
+  await prisma.subject.updateMany({ data: { isActive: false } });
+  await prisma.approvalPolicy.updateMany({ data: { isActive: false } });
+  await prisma.questionVersion.updateMany({
+    where: { supersededAt: null },
+    data: { supersededAt: new Date() },
+  });
+  await prisma.examinerAssignment.deleteMany({});
+  await prisma.examinerSelectionProposal.deleteMany({});
+  await prisma.aiCalibrationReport.deleteMany({});
+  await prisma.paperCorpusQuestion.deleteMany({});
+  await prisma.paperCorpus.deleteMany({});
 
   const adminPw = await hashPw(process.env.SEED_ADMIN_PASSWORD || 'Admin@ExamVault2024!');
   const examPw = await hashPw('Examiner@2024!pass');
@@ -310,79 +324,84 @@ async function main() {
   const dummyKey = Buffer.alloc(32, 3);
 
   for (const sub of subjects) {
+    const qRows: any[] = [];
+    const appRows: any[] = [];
+    const qvRows: any[] = [];
+    const runSuffix = Date.now().toString(36).slice(-4).toUpperCase();
+
     for (let q = 0; q < 480; q++) {
       const ex = examiners[q % examiners.length];
       const topic = sub.topics[q % sub.topics.length];
       const diff = q % 3 === 0 ? 25 : q % 3 === 1 ? 50 : 80;
-      const humanId = `EV-${sub.code}-${String(q + 1).padStart(6, '0')}`;
+      const qId = crypto.randomUUID();
+      const humanId = `EV-${sub.code}${runSuffix}-${String(q + 1).padStart(4, '0')}`;
       const commitment = makeCommitment(humanId);
 
-      const createdQ = await prisma.question.create({
-        data: {
-          humanId,
-          authorId: ex.id,
-          subjectId: sub.id,
-          topicId: topic.id,
-          type: 'MCQ_SINGLE',
-          difficulty: diff,
-          cognitiveLevel: 'APPLY',
-          marks: 4,
-          negativeMarks: 1,
-          estimatedTime: 55,
-          language: 'EN',
-          currentVersion: 1,
-        },
+      qRows.push({
+        id: qId,
+        humanId,
+        authorId: ex.id,
+        subjectId: sub.id,
+        topicId: topic.id,
+        type: 'MCQ_SINGLE',
+        difficulty: diff,
+        cognitiveLevel: 'APPLY',
+        marks: 4,
+        negativeMarks: 1,
+        estimatedTime: 55,
+        language: 'EN',
+        currentVersion: 1,
       });
 
-      await prisma.aiIntakeApproval.create({
-        data: {
-          questionId: createdQ.id,
-          versionNo: 1,
-          contentCommitment: commitment,
-          modelId: 'mock-deterministic-v1',
-          modelDigest: '2026-12-01',
-          promptTemplateVersion: 'v1.0.0',
-          policySnapshotId: policy.id,
-          mechanicalResults: { passed: true, duplicateRisk: 'NONE', reasonCodes: [] },
-          decisionInputs: {
-            agreementCount: 3,
-            modalFrequency: 3,
-            aiDifficultyMedian: diff,
-            aiTimeMedian: 55,
-            examinerDifficulty: diff,
-            examinerTimeSeconds: 55,
-            flags: [],
-          },
-          finalDifficulty: diff,
-          finalTimeSeconds: 55,
-          difficultySource: 'COMBINED_ESTIMATE',
-          signature: 'synthetic-seed-signature',
+      appRows.push({
+        questionId: qId,
+        versionNo: 1,
+        contentCommitment: commitment,
+        modelId: 'mock-deterministic-v1',
+        modelDigest: '2026-12-01',
+        promptTemplateVersion: 'v1.0.0',
+        policySnapshotId: policy.id,
+        mechanicalResults: { passed: true, duplicateRisk: 'NONE', reasonCodes: [] },
+        decisionInputs: {
+          agreementCount: 3,
+          modalFrequency: 3,
+          aiDifficultyMedian: diff,
+          aiTimeMedian: 55,
+          examinerDifficulty: diff,
+          examinerTimeSeconds: 55,
+          flags: [],
         },
+        finalDifficulty: diff,
+        finalTimeSeconds: 55,
+        difficultySource: 'COMBINED_ESTIMATE',
+        signature: 'synthetic-seed-signature',
       });
 
-      await prisma.questionVersion.create({
-        data: {
-          questionId: createdQ.id,
-          lineageId: createdQ.id,
-          versionNo: 1,
-          status: 'APPROVED',
-          authorId: ex.id,
-          encryptedContent: dummyEnc,
-          contentNonce: dummyNonce,
-          contentTag: dummyTag,
-          encryptedContentKey: dummyKey,
-          encryptedAnswer: dummyEnc,
-          answerNonce: dummyNonce,
-          answerTag: dummyTag,
-          encryptedAnswerKey: dummyKey,
-          contentCommitment: commitment,
-          keyId: 'local-dev-key-001',
-          finalDifficulty: diff,
-          finalTimeSeconds: 55,
-          finalDifficultySource: 'COMBINED_ESTIMATE',
-        },
+      qvRows.push({
+        questionId: qId,
+        lineageId: qId,
+        versionNo: 1,
+        status: 'APPROVED',
+        authorId: ex.id,
+        encryptedContent: dummyEnc,
+        contentNonce: dummyNonce,
+        contentTag: dummyTag,
+        encryptedContentKey: dummyKey,
+        encryptedAnswer: dummyEnc,
+        answerNonce: dummyNonce,
+        answerTag: dummyTag,
+        encryptedAnswerKey: dummyKey,
+        contentCommitment: commitment,
+        keyId: 'local-dev-key-001',
+        finalDifficulty: diff,
+        finalTimeSeconds: 55,
+        finalDifficultySource: 'COMBINED_ESTIMATE',
       });
     }
+
+    await prisma.question.createMany({ data: qRows });
+    await prisma.aiIntakeApproval.createMany({ data: appRows });
+    await prisma.questionVersion.createMany({ data: qvRows });
   }
 
   // 10. Previous-year corpus fixture
