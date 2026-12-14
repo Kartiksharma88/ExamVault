@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { AuditService } from '../audit/audit.service';
@@ -15,6 +15,10 @@ export class UsersService {
     data: { email: string; name: string; role: string; password: string; subjectIds?: string[] },
     actorId: string,
   ) {
+    if (data.role === 'REVIEWER' || data.role === 'MODERATOR') {
+      throw new BadRequestException('REVIEWER and MODERATOR roles have been removed');
+    }
+
     // Check for existing email
     const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
@@ -68,7 +72,7 @@ export class UsersService {
     return this.prisma.user.findMany({
       where: {
         isActive: true,
-        role: { notIn: ['AI_SERVICE', 'AI_APPROVER', 'CUSTODIAN'] as any },
+        role: { notIn: ['AI_SERVICE', 'AI_APPROVER', 'CUSTODIAN', 'REVIEWER', 'MODERATOR'] as any },
       },
       select: {
         id: true,

@@ -50,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
     }`;
   };
 
-  const isAdminTabActive = ['admin-users', 'admin-syllabus', 'admin-workflow'].includes(currentTab);
+  const isAdminTabActive = ['admin-examiners', 'admin-users', 'admin-syllabus', 'admin-workflow'].includes(currentTab);
 
   const handleBrandClick = () => {
     if (role === 'ADMIN') onSelectTab('admin-generation');
@@ -141,7 +141,8 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
                 </button>
 
                 {adminMenuOpen && (
-                  <div className="absolute left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 px-1 z-50 animate-in fade-in-50 zoom-in-95 duration-100">
+                  <div className="absolute left-0 top-full pt-1 w-56 z-50">
+                    <div className="bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 px-1">
                     <button
                       onClick={() => {
                         onSelectTab('admin-examiners');
@@ -198,6 +199,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
                       <BookOpen className="w-3.5 h-3.5 text-red-600" />
                       <span>Syllabus Structure</span>
                     </button>
+                    </div>
                   </div>
                 )}
               </div>

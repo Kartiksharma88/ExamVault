@@ -150,10 +150,15 @@ const MainLayout: React.FC = () => {
 
         {/* Reviewer Workspace */}
         {/* Admin Tabs */}
-        {(resolvedTab === 'admin-users' || resolvedTab === 'admin-syllabus' || resolvedTab === 'admin-workflow') && (
+        {(resolvedTab === 'admin-users' ||
+          resolvedTab === 'admin-examiners' ||
+          resolvedTab === 'admin-syllabus' ||
+          resolvedTab === 'admin-workflow') && (
           <AdminPage
             activeSubTab={
-              resolvedTab === 'admin-syllabus'
+              resolvedTab === 'admin-examiners'
+                ? 'examiners'
+                : resolvedTab === 'admin-syllabus'
                 ? 'syllabus'
                 : resolvedTab === 'admin-workflow'
                 ? 'workflow'
@@ -161,7 +166,9 @@ const MainLayout: React.FC = () => {
             }
             onSubTabChange={(subTab) => {
               setCurrentTab(
-                subTab === 'syllabus'
+                subTab === 'examiners'
+                  ? 'admin-examiners'
+                  : subTab === 'syllabus'
                   ? 'admin-syllabus'
                   : subTab === 'workflow'
                   ? 'admin-workflow'
@@ -174,7 +181,6 @@ const MainLayout: React.FC = () => {
         {resolvedTab === 'admin-policies' && <AdminPoliciesPage />}
         {resolvedTab === 'admin-corpus' && <AdminCorpusPage />}
         {resolvedTab === 'admin-ai' && <AdminAiPage />}
-        {resolvedTab === 'admin-examiners' && <AdminExaminersPage />}
 
 
         {/* Auditor Tab */}

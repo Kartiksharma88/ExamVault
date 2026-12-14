@@ -24,6 +24,8 @@ import {
   HelpCircle,
 } from '../lib/icons';
 
+import { AdminExaminersPage } from './AdminExaminersPage';
+
 interface UserItem {
   id: string;
   email: string;
@@ -61,9 +63,9 @@ interface ExamItem {
 }
 
 interface AdminPageProps {
-  initialSubTab?: 'users' | 'syllabus' | 'workflow';
-  activeSubTab?: 'users' | 'syllabus' | 'workflow';
-  onSubTabChange?: (tab: 'users' | 'syllabus' | 'workflow') => void;
+  initialSubTab?: 'users' | 'examiners' | 'syllabus' | 'workflow';
+  activeSubTab?: 'users' | 'examiners' | 'syllabus' | 'workflow';
+  onSubTabChange?: (tab: 'users' | 'examiners' | 'syllabus' | 'workflow') => void;
 }
 
 export const AdminPage: React.FC<AdminPageProps> = ({
@@ -71,10 +73,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   activeSubTab,
   onSubTabChange,
 }) => {
-  const [internalTab, setInternalTab] = useState<'users' | 'syllabus' | 'workflow'>(activeSubTab || initialSubTab);
+  const [internalTab, setInternalTab] = useState<'users' | 'examiners' | 'syllabus' | 'workflow'>(activeSubTab || initialSubTab);
   const activeTab = activeSubTab || internalTab;
 
-  const handleSelectTab = (tab: 'users' | 'syllabus' | 'workflow') => {
+  const handleSelectTab = (tab: 'users' | 'examiners' | 'syllabus' | 'workflow') => {
     setInternalTab(tab);
     onSubTabChange?.(tab);
   };
@@ -86,7 +88,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [showCreateUser, setShowCreateUser] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
-  const [newRole, setNewRole] = useState<'EXAMINER' | 'ADMIN' | 'REVIEWER' | 'AUDITOR'>('EXAMINER');
+  const [newRole, setNewRole] = useState<'EXAMINER' | 'ADMIN' | 'AUDITOR'>('EXAMINER');
   const [newSubjectIds, setNewSubjectIds] = useState<string[]>([]);
   const [newPassword, setNewPassword] = useState('Password123!@#$');
   const [userMsg, setUserMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -295,7 +297,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           name: newName,
           role: newRole,
           password: newPassword,
-          subjectIds: (newRole === 'EXAMINER' || newRole === 'REVIEWER') ? newSubjectIds : [],
+          subjectIds: newRole === 'EXAMINER' ? newSubjectIds : [],
         }),
       });
 
@@ -393,7 +395,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <button
             onClick={() => handleSelectTab('users')}
             className={`flex items-center space-x-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
@@ -402,6 +404,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           >
             <Users className="w-4 h-4" />
             <span>Users</span>
+          </button>
+          <button
+            onClick={() => handleSelectTab('examiners')}
+            className={`flex items-center space-x-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
+              activeTab === 'examiners' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Examiner Applications</span>
           </button>
           <button
             onClick={() => handleSelectTab('syllabus')}
@@ -440,6 +451,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <span>{userMsg.text}</span>
         </div>
       )}
+
+      {/* Examiner Applications Tab */}
+      {activeTab === 'examiners' && <AdminExaminersPage />}
 
       {/* Users Tab */}
       {activeTab === 'users' && (
@@ -506,14 +520,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       <option value="EXAMINER">EXAMINER (Author questions)</option>
                       <option value="ADMIN">ADMIN (Manage syllabus & users)</option>
                       <option value="AUDITOR">AUDITOR (Read audit chain)</option>
-                      <option value="REVIEWER">REVIEWER (Review questions)</option>
                     </select>
                   </div>
 
-                  {(newRole === 'EXAMINER' || newRole === 'REVIEWER') && (
+                  {newRole === 'EXAMINER' && (
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Subject Specialization ({newRole === 'EXAMINER' ? 'Examiner can author this subject only' : 'Reviewer will only receive this subject'})
+                        Subject Specialization (Examiner can author this subject only)
                       </label>
                       <div className="space-y-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                         {availableSubjects.map((s) => (
@@ -1426,13 +1439,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                   title="Trace users and formulate answer for auditor"
                                 >
                                   Trace / Support
-                                </button>
-                                <button
-                                  onClick={() => setAssignModalQuestion(q)}
-                                  className="px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors"
-                                  title="Assign reviewer to question"
-                                >
-                                  Assign Reviewer
                                 </button>
                                 <button
                                   onClick={() => handleToggleLock(q.id, Boolean(q.isLocked))}

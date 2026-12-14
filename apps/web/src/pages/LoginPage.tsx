@@ -24,10 +24,6 @@ export const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
 
-  if (showRegister) {
-    return <ExaminerRegisterPage onBackToLogin={() => setShowRegister(false)} />;
-  }
-
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -125,6 +121,10 @@ export const LoginPage: React.FC = () => {
       }
     };
   }, []);
+
+  if (showRegister) {
+    return <ExaminerRegisterPage onBackToLogin={() => setShowRegister(false)} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col justify-center items-center px-4 bg-[#f8fafc] relative overflow-hidden">
@@ -354,13 +354,13 @@ export const LoginPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="mt-4 text-center">
+            <div className="mt-4 pt-3 border-t border-slate-100 text-center">
               <button
                 type="button"
                 onClick={() => setShowRegister(true)}
-                className="text-xs font-semibold text-red-700 hover:text-red-800 underline"
+                className="w-full py-2 px-3 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100/80 text-xs font-semibold text-red-700 transition-colors"
               >
-                New Examiner? Apply & Register Here
+                New Examiner? Apply &amp; Register Here
               </button>
             </div>
           </div>
