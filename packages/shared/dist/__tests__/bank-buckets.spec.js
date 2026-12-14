@@ -1,41 +1,28 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const bank_buckets_1 = require("../bank-buckets");
-describe('Bank Overview State-to-Bucket Mapping (Section 5.A & Acceptance Criteria)', () => {
-    it('covers all 12 QuestionStatusEnum states exhaustively', () => {
-        expect(bank_buckets_1.ALL_QUESTION_STATUSES.length).toBe(12);
-    });
-    it('maps DRAFT and CHANGES_REQUESTED to PENDING_EXAMINER', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'DRAFT' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_EXAMINER);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'CHANGES_REQUESTED' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_EXAMINER);
-    });
-    it('maps SUBMITTED, SCREENING, READY_FOR_REVIEW, UNDER_REVIEW to PENDING_REVIEWER', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'SUBMITTED' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_REVIEWER);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'SCREENING' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_REVIEWER);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'READY_FOR_REVIEW' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_REVIEWER);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'UNDER_REVIEW' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_REVIEWER);
-    });
-    it('maps MODERATION and DUPLICATE_FLAGGED with pending moderator action to PENDING_MODERATOR', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'MODERATION' })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_MODERATOR);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'DUPLICATE_FLAGGED', hasPendingModeratorAction: true })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_MODERATOR);
-    });
-    it('maps DUPLICATE_FLAGGED in screening review queue to PENDING_REVIEWER if awaiting screening resolution', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'DUPLICATE_FLAGGED', hasPendingModeratorAction: false })).toBe(bank_buckets_1.BankOverviewBucket.PENDING_REVIEWER);
-    });
-    it('maps APPROVED with isEligible=true to ELIGIBLE bucket', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'APPROVED', isEligible: true })).toBe(bank_buckets_1.BankOverviewBucket.ELIGIBLE);
-    });
-    it('explicitly excludes APPROVED (not eligible), REJECTED, WITHDRAWN, RETIRED', () => {
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'APPROVED', isEligible: false })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'REJECTED' })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'WITHDRAWN' })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
-        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'RETIRED' })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
-    });
-    it('every possible status maps to exactly one bucket or EXCLUDED (never undefined)', () => {
+describe('Bank overview bucket classification (exhaustive & exclusive)', () => {
+    it('maps every status in ALL_QUESTION_STATUSES to a valid bucket or EXCLUDED', () => {
+        const validBuckets = new Set(Object.values(bank_buckets_1.BankOverviewBucket));
         for (const status of bank_buckets_1.ALL_QUESTION_STATUSES) {
-            const result = (0, bank_buckets_1.classifyQuestionState)({ status });
-            expect(Object.values(bank_buckets_1.BankOverviewBucket)).toContain(result);
+            const b = (0, bank_buckets_1.classifyQuestionState)({ status, isEligible: status === 'APPROVED' });
+            expect(validBuckets.has(b)).toBe(true);
         }
+    });
+    it('classifies the 4 admin dashboard buckets and EXCLUDED cases deterministically', () => {
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'APPROVED', isEligible: true })).toBe(bank_buckets_1.BankOverviewBucket.ELIGIBLE);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'APPROVED', isEligible: false })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
+        for (const s of ['SUBMITTED', 'SCREENING', 'AI_REVIEW']) {
+            expect((0, bank_buckets_1.classifyQuestionState)({ status: s })).toBe(bank_buckets_1.BankOverviewBucket.IN_AI_REVIEW);
+        }
+        // Returned to examiners only if no newer version and lineage not locked
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'REJECTED_BY_AI', hasNewerVersion: false, isLineageLocked: false })).toBe(bank_buckets_1.BankOverviewBucket.RETURNED_TO_EXAMINER);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'REJECTED_DUPLICATE', hasNewerVersion: false, isLineageLocked: false })).toBe(bank_buckets_1.BankOverviewBucket.RETURNED_TO_EXAMINER);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'REJECTED_BY_AI', hasNewerVersion: true, isLineageLocked: false })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'REJECTED_DUPLICATE', hasNewerVersion: false, isLineageLocked: true })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'DRAFT' })).toBe(bank_buckets_1.BankOverviewBucket.NOT_YET_SUBMITTED);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'RETIRED' })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
+        expect((0, bank_buckets_1.classifyQuestionState)({ status: 'WITHDRAWN' })).toBe(bank_buckets_1.BankOverviewBucket.EXCLUDED);
     });
 });
 //# sourceMappingURL=bank-buckets.spec.js.map

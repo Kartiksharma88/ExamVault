@@ -20,21 +20,21 @@ export declare const TopicQuotaSchema: z.ZodEffects<z.ZodObject<{
     min: z.ZodNumber;
     max: z.ZodNumber;
 }, "strip", z.ZodTypeAny, {
-    topicId: string;
     min: number;
     max: number;
+    topicId: string;
 }, {
-    topicId: string;
     min: number;
     max: number;
+    topicId: string;
 }>, {
-    topicId: string;
     min: number;
     max: number;
+    topicId: string;
 }, {
-    topicId: string;
     min: number;
     max: number;
+    topicId: string;
 }>;
 export declare const SectionSchema: z.ZodObject<{
     code: z.ZodString;
@@ -49,21 +49,21 @@ export declare const SectionSchema: z.ZodObject<{
         min: z.ZodNumber;
         max: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }, {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }>, {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }, {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }>, "many">>;
     difficultyBins: z.ZodObject<{
         EASY: z.ZodEffects<z.ZodObject<{
@@ -115,11 +115,11 @@ export declare const SectionSchema: z.ZodObject<{
             max: number;
         }>;
     }, "strip", z.ZodTypeAny, {
-        MEDIUM: {
+        EASY: {
             min: number;
             max: number;
         };
-        EASY: {
+        MEDIUM: {
             min: number;
             max: number;
         };
@@ -128,11 +128,11 @@ export declare const SectionSchema: z.ZodObject<{
             max: number;
         };
     }, {
-        MEDIUM: {
+        EASY: {
             min: number;
             max: number;
         };
-        EASY: {
+        MEDIUM: {
             min: number;
             max: number;
         };
@@ -146,21 +146,21 @@ export declare const SectionSchema: z.ZodObject<{
     code: string;
     name: string;
     subjectId: string;
-    count: number;
     allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+    count: number;
     totalMarks: number;
     negativeMarksAllowed: boolean;
     topicQuotas: {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }[];
     difficultyBins: {
-        MEDIUM: {
+        EASY: {
             min: number;
             max: number;
         };
-        EASY: {
+        MEDIUM: {
             min: number;
             max: number;
         };
@@ -174,15 +174,15 @@ export declare const SectionSchema: z.ZodObject<{
     code: string;
     name: string;
     subjectId: string;
-    count: number;
     allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+    count: number;
     totalMarks: number;
     difficultyBins: {
-        MEDIUM: {
+        EASY: {
             min: number;
             max: number;
         };
-        EASY: {
+        MEDIUM: {
             min: number;
             max: number;
         };
@@ -194,9 +194,9 @@ export declare const SectionSchema: z.ZodObject<{
     allowedMarksValues: number[];
     negativeMarksAllowed?: boolean | undefined;
     topicQuotas?: {
-        topicId: string;
         min: number;
         max: number;
+        topicId: string;
     }[] | undefined;
 }>;
 export declare const BlueprintSchema: z.ZodObject<{
@@ -218,21 +218,21 @@ export declare const BlueprintSchema: z.ZodObject<{
             min: z.ZodNumber;
             max: z.ZodNumber;
         }, "strip", z.ZodTypeAny, {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }, {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }>, {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }, {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }>, "many">>;
         difficultyBins: z.ZodObject<{
             EASY: z.ZodEffects<z.ZodObject<{
@@ -284,11 +284,11 @@ export declare const BlueprintSchema: z.ZodObject<{
                 max: number;
             }>;
         }, "strip", z.ZodTypeAny, {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -297,11 +297,11 @@ export declare const BlueprintSchema: z.ZodObject<{
                 max: number;
             };
         }, {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -315,21 +315,21 @@ export declare const BlueprintSchema: z.ZodObject<{
         code: string;
         name: string;
         subjectId: string;
-        count: number;
         allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+        count: number;
         totalMarks: number;
         negativeMarksAllowed: boolean;
         topicQuotas: {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }[];
         difficultyBins: {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -343,15 +343,15 @@ export declare const BlueprintSchema: z.ZodObject<{
         code: string;
         name: string;
         subjectId: string;
-        count: number;
         allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+        count: number;
         totalMarks: number;
         difficultyBins: {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -363,9 +363,9 @@ export declare const BlueprintSchema: z.ZodObject<{
         allowedMarksValues: number[];
         negativeMarksAllowed?: boolean | undefined;
         topicQuotas?: {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }[] | undefined;
     }>, "many">;
     difficulty: z.ZodObject<{
@@ -454,33 +454,29 @@ export declare const BlueprintSchema: z.ZodObject<{
     }>;
 }, "strip", z.ZodTypeAny, {
     name: string;
-    examId: string;
-    difficulty: {
-        targetMean: number;
-        meanTolerance: number;
-    };
-    totalQuestions: number;
     totalMarks: number;
+    examId: string;
     durationSeconds: number;
+    totalQuestions: number;
     sections: {
         code: string;
         name: string;
         subjectId: string;
-        count: number;
         allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+        count: number;
         totalMarks: number;
         negativeMarksAllowed: boolean;
         topicQuotas: {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }[];
         difficultyBins: {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -491,6 +487,10 @@ export declare const BlueprintSchema: z.ZodObject<{
         };
         allowedMarksValues: number[];
     }[];
+    difficulty: {
+        targetMean: number;
+        meanTolerance: number;
+    };
     time: {
         minRatio: number;
         maxRatio: number;
@@ -519,27 +519,23 @@ export declare const BlueprintSchema: z.ZodObject<{
     };
 }, {
     name: string;
-    examId: string;
-    difficulty: {
-        targetMean: number;
-        meanTolerance?: number | undefined;
-    };
-    totalQuestions: number;
     totalMarks: number;
+    examId: string;
     durationSeconds: number;
+    totalQuestions: number;
     sections: {
         code: string;
         name: string;
         subjectId: string;
-        count: number;
         allowedQuestionTypes: ("MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER")[];
+        count: number;
         totalMarks: number;
         difficultyBins: {
-            MEDIUM: {
+            EASY: {
                 min: number;
                 max: number;
             };
-            EASY: {
+            MEDIUM: {
                 min: number;
                 max: number;
             };
@@ -551,11 +547,15 @@ export declare const BlueprintSchema: z.ZodObject<{
         allowedMarksValues: number[];
         negativeMarksAllowed?: boolean | undefined;
         topicQuotas?: {
-            topicId: string;
             min: number;
             max: number;
+            topicId: string;
         }[] | undefined;
     }[];
+    difficulty: {
+        targetMean: number;
+        meanTolerance?: number | undefined;
+    };
     time: {
         minRatio?: number | undefined;
         maxRatio?: number | undefined;

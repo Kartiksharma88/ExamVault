@@ -88,28 +88,41 @@ export class GenerationService {
       totalEligible += r.count;
     }
 
-    // 2. Fetch all non-retired versions with status and question subject
+    // 2. Fetch all non-retired versions with status, question subject, and lineage lock
     const allVersions = await this.prisma.questionVersion.findMany({
       where: {
         supersededAt: null,
       },
       select: {
         id: true,
+        questionId: true,
+        versionNo: true,
         status: true,
         question: { select: { subjectId: true } },
-        originalityReport: { select: { id: true } },
       },
     });
+
+    const lockedLineages = await this.prisma.lineageLock.findMany({
+      where: { isLocked: true },
+      select: { questionId: true },
+    });
+    const lockedSet = new Set(lockedLineages.map((l) => l.questionId));
+
+    const maxVersionByQuestion = new Map<string, number>();
+    for (const v of allVersions) {
+      const prev = maxVersionByQuestion.get(v.questionId) || 0;
+      if (v.versionNo > prev) maxVersionByQuestion.set(v.questionId, v.versionNo);
+    }
 
     const initBuckets = () => ({
       eligible: 0,
       eligibleCount: 0,
-      pendingReviewer: 0,
-      pendingReviewerCount: 0,
-      pendingModerator: 0,
-      pendingModeratorCount: 0,
-      pendingExaminer: 0,
-      pendingExaminerCount: 0,
+      inAiReview: 0,
+      inAiReviewCount: 0,
+      returnedToExaminer: 0,
+      returnedToExaminerCount: 0,
+      notYetSubmitted: 0,
+      notYetSubmittedCount: 0,
     });
 
     const overall = initBuckets();
@@ -131,28 +144,30 @@ export class GenerationService {
       const classification = classifyQuestionState({
         status: v.status,
         isEligible: false, // Already counted via the eligible view
+        hasNewerVersion: v.versionNo < (maxVersionByQuestion.get(v.questionId) || v.versionNo),
+        isLineageLocked: lockedSet.has(v.questionId),
       });
 
-      if (classification === BankOverviewBucket.PENDING_REVIEWER) {
-        overall.pendingReviewer++;
-        overall.pendingReviewerCount++;
+      if (classification === BankOverviewBucket.IN_AI_REVIEW) {
+        overall.inAiReview++;
+        overall.inAiReviewCount++;
         if (subBucket) {
-          subBucket.pendingReviewer++;
-          subBucket.pendingReviewerCount++;
+          subBucket.inAiReview++;
+          subBucket.inAiReviewCount++;
         }
-      } else if (classification === BankOverviewBucket.PENDING_MODERATOR) {
-        overall.pendingModerator++;
-        overall.pendingModeratorCount++;
+      } else if (classification === BankOverviewBucket.RETURNED_TO_EXAMINER) {
+        overall.returnedToExaminer++;
+        overall.returnedToExaminerCount++;
         if (subBucket) {
-          subBucket.pendingModerator++;
-          subBucket.pendingModeratorCount++;
+          subBucket.returnedToExaminer++;
+          subBucket.returnedToExaminerCount++;
         }
-      } else if (classification === BankOverviewBucket.PENDING_EXAMINER) {
-        overall.pendingExaminer++;
-        overall.pendingExaminerCount++;
+      } else if (classification === BankOverviewBucket.NOT_YET_SUBMITTED) {
+        overall.notYetSubmitted++;
+        overall.notYetSubmittedCount++;
         if (subBucket) {
-          subBucket.pendingExaminer++;
-          subBucket.pendingExaminerCount++;
+          subBucket.notYetSubmitted++;
+          subBucket.notYetSubmittedCount++;
         }
       }
     }

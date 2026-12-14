@@ -27,13 +27,13 @@ export declare const CreateUserSchema: z.ZodObject<{
     role: z.ZodEnum<["ADMIN", "EXAMINER", "REVIEWER", "AUDITOR", "MODERATOR", "CUSTODIAN", "AI_SERVICE", "AI_APPROVER"]>;
     password: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    email: string;
     name: string;
+    email: string;
     role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     password: string;
 }, {
-    email: string;
     name: string;
+    email: string;
     role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     password: string;
 }>;
@@ -77,16 +77,16 @@ export declare const UserResponseSchema: z.ZodObject<{
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    email: string;
     name: string;
+    email: string;
     role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     id: string;
     mfaEnabled: boolean;
     createdAt: string;
     updatedAt: string;
 }, {
-    email: string;
     name: string;
+    email: string;
     role: "ADMIN" | "EXAMINER" | "REVIEWER" | "AUDITOR" | "MODERATOR" | "CUSTODIAN" | "AI_SERVICE" | "AI_APPROVER";
     id: string;
     mfaEnabled: boolean;
@@ -134,11 +134,11 @@ export declare const CreateSubtopicSchema: z.ZodObject<{
     topicId: z.ZodString;
     name: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    name: string;
     topicId: string;
+    name: string;
 }, {
-    name: string;
     topicId: string;
+    name: string;
 }>;
 export type CreateSubtopicInput = z.infer<typeof CreateSubtopicSchema>;
 export declare const QuestionOptionSchema: z.ZodObject<{
@@ -146,12 +146,12 @@ export declare const QuestionOptionSchema: z.ZodObject<{
     text: z.ZodString;
     imageId: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    label: string;
     text: string;
+    label: string;
     imageId?: string | undefined;
 }, {
-    label: string;
     text: string;
+    label: string;
     imageId?: string | undefined;
 }>;
 export type QuestionOption = z.infer<typeof QuestionOptionSchema>;
@@ -163,12 +163,12 @@ export declare const QuestionContentSchema: z.ZodObject<{
         text: z.ZodString;
         imageId: z.ZodOptional<z.ZodString>;
     }, "strip", z.ZodTypeAny, {
-        label: string;
         text: string;
+        label: string;
         imageId?: string | undefined;
     }, {
-        label: string;
         text: string;
+        label: string;
         imageId?: string | undefined;
     }>, "many">>;
     imageIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
@@ -176,26 +176,26 @@ export declare const QuestionContentSchema: z.ZodObject<{
     language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
 }, "strip", z.ZodTypeAny, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    stem: string;
     language: "EN" | "HI" | "BILINGUAL";
+    stem: string;
     options?: {
-        label: string;
         text: string;
+        label: string;
         imageId?: string | undefined;
     }[] | undefined;
-    imageIds?: string[] | undefined;
     solution?: string | undefined;
+    imageIds?: string[] | undefined;
 }, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     stem: string;
     options?: {
-        label: string;
         text: string;
+        label: string;
         imageId?: string | undefined;
     }[] | undefined;
-    imageIds?: string[] | undefined;
-    solution?: string | undefined;
     language?: "EN" | "HI" | "BILINGUAL" | undefined;
+    solution?: string | undefined;
+    imageIds?: string[] | undefined;
 }>;
 export type QuestionContent = z.infer<typeof QuestionContentSchema>;
 export declare const AnswerKeySchema: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
@@ -244,10 +244,10 @@ export declare const QuestionMetadataSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     subjectId: string;
-    language: "EN" | "HI" | "BILINGUAL";
     difficulty: number;
-    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     marks: number;
+    language: "EN" | "HI" | "BILINGUAL";
+    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     negativeMarks: number;
     estimatedTimeSeconds: number;
     topicId?: string | undefined;
@@ -256,8 +256,8 @@ export declare const QuestionMetadataSchema: z.ZodObject<{
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     subjectId: string;
     difficulty: number;
-    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     marks: number;
+    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     estimatedTimeSeconds: number;
     topicId?: string | undefined;
     language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -274,12 +274,12 @@ export declare const CreateQuestionSchema: z.ZodObject<{
             text: z.ZodString;
             imageId: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }>, "many">>;
         imageIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
@@ -287,26 +287,26 @@ export declare const CreateQuestionSchema: z.ZodObject<{
         language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }>;
     answerKey: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"MCQ_SINGLE">;
@@ -353,10 +353,10 @@ export declare const CreateQuestionSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -365,8 +365,8 @@ export declare const CreateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -376,15 +376,15 @@ export declare const CreateQuestionSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     content: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -400,10 +400,10 @@ export declare const CreateQuestionSchema: z.ZodObject<{
     metadata: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -414,13 +414,13 @@ export declare const CreateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -437,8 +437,8 @@ export declare const CreateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -456,12 +456,12 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
             text: z.ZodString;
             imageId: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }>, "many">>;
         imageIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
@@ -469,26 +469,26 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
         language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }>;
     answerKey: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"MCQ_SINGLE">;
@@ -535,10 +535,10 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -547,8 +547,8 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -558,15 +558,15 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     content: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -582,10 +582,10 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
     metadata: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -596,13 +596,13 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -619,8 +619,8 @@ export declare const UpdateQuestionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -650,10 +650,10 @@ export declare const QuestionMetadataResponseSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -662,8 +662,8 @@ export declare const QuestionMetadataResponseSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -673,17 +673,17 @@ export declare const QuestionMetadataResponseSchema: z.ZodObject<{
     createdAt: z.ZodString;
     updatedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     updatedAt: string;
     metadata: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -694,7 +694,7 @@ export declare const QuestionMetadataResponseSchema: z.ZodObject<{
     currentVersion: number;
     authorName?: string | undefined;
 }, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     updatedAt: string;
@@ -702,8 +702,8 @@ export declare const QuestionMetadataResponseSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -737,10 +737,10 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -749,8 +749,8 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -768,12 +768,12 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
             text: z.ZodString;
             imageId: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }>, "many">>;
         imageIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
@@ -781,26 +781,26 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
         language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }>;
     answerKey: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"MCQ_SINGLE">;
@@ -834,21 +834,21 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
         tolerance?: number | undefined;
     }>]>;
 }, "strip", z.ZodTypeAny, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     updatedAt: string;
     content: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -864,10 +864,10 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
     metadata: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -878,7 +878,7 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
     currentVersion: number;
     authorName?: string | undefined;
 }, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     updatedAt: string;
@@ -886,13 +886,13 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -909,8 +909,8 @@ export declare const QuestionFullResponseSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -931,14 +931,14 @@ export declare const QuestionVersionResponseSchema: z.ZodObject<{
     contentCommitment: z.ZodString;
     createdAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     questionId: string;
     versionNo: number;
     contentCommitment: string;
 }, {
-    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED";
+    status: "DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED";
     id: string;
     createdAt: string;
     questionId: string;
@@ -965,11 +965,11 @@ export declare const CsvImportRowSchema: z.ZodObject<{
     language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
 }, "strip", z.ZodTypeAny, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    stem: string;
-    language: "EN" | "HI" | "BILINGUAL";
     difficulty: number;
-    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     marks: number;
+    language: "EN" | "HI" | "BILINGUAL";
+    stem: string;
+    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     negativeMarks: number;
     estimatedTimeSeconds: number;
     correctAnswer: string;
@@ -982,15 +982,15 @@ export declare const CsvImportRowSchema: z.ZodObject<{
     topicName?: string | undefined;
 }, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    stem: string;
     difficulty: number;
-    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     marks: number;
+    stem: string;
+    cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
     estimatedTimeSeconds: number;
     correctAnswer: string;
     subjectCode: string;
-    solution?: string | undefined;
     language?: "EN" | "HI" | "BILINGUAL" | undefined;
+    solution?: string | undefined;
     negativeMarks?: number | undefined;
     optionA?: string | undefined;
     optionB?: string | undefined;
@@ -1154,12 +1154,12 @@ export declare const BankStatisticsSchema: z.ZodObject<{
         count: z.ZodNumber;
     }, "strip", z.ZodTypeAny, {
         subjectId: string;
-        subjectName: string;
         count: number;
+        subjectName: string;
     }, {
         subjectId: string;
-        subjectName: string;
         count: number;
+        subjectName: string;
     }>, "many">;
     byDifficultyBucket: z.ZodArray<z.ZodObject<{
         bucket: z.ZodString;
@@ -1174,11 +1174,11 @@ export declare const BankStatisticsSchema: z.ZodObject<{
     byType: z.ZodRecord<z.ZodEnum<["MCQ_SINGLE", "MCQ_MULTI", "INTEGER"]>, z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     totalQuestions: number;
-    byStatus: Partial<Record<"DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED", number>>;
+    byStatus: Partial<Record<"DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED", number>>;
     bySubject: {
         subjectId: string;
-        subjectName: string;
         count: number;
+        subjectName: string;
     }[];
     byDifficultyBucket: {
         count: number;
@@ -1187,11 +1187,11 @@ export declare const BankStatisticsSchema: z.ZodObject<{
     byType: Partial<Record<"MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER", number>>;
 }, {
     totalQuestions: number;
-    byStatus: Partial<Record<"DRAFT" | "SUBMITTED" | "SCREENING" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "APPROVED" | "REJECTED" | "WITHDRAWN" | "RETIRED", number>>;
+    byStatus: Partial<Record<"DRAFT" | "SUBMITTED" | "SCREENING" | "APPROVED" | "RETIRED" | "WITHDRAWN" | "DUPLICATE_FLAGGED" | "READY_FOR_REVIEW" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "MODERATION" | "REJECTED", number>>;
     bySubject: {
         subjectId: string;
-        subjectName: string;
         count: number;
+        subjectName: string;
     }[];
     byDifficultyBucket: {
         count: number;
@@ -1308,8 +1308,8 @@ export declare const ApprovalPolicySchema: z.ZodObject<{
     effectiveFrom: string;
     proposedById: string;
     isActive: boolean;
-    examId?: string | null | undefined;
     subjectId?: string | null | undefined;
+    examId?: string | null | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | null | undefined;
     approvedById?: string | null | undefined;
 }, {
@@ -1319,8 +1319,8 @@ export declare const ApprovalPolicySchema: z.ZodObject<{
     version: number;
     effectiveFrom: string;
     proposedById: string;
-    examId?: string | null | undefined;
     subjectId?: string | null | undefined;
+    examId?: string | null | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | null | undefined;
     requiredReviewers?: number | undefined;
     requireBlindSolve?: boolean | undefined;
@@ -1414,14 +1414,14 @@ export declare const ProposePolicySchema: z.ZodEffects<z.ZodObject<{
     aiFailureBehavior: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI";
     retrospectiveSampleRate: number;
     autonomyAckExpiryDays: number;
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
     aiProviderId?: string | null | undefined;
     reviewModelId?: string | null | undefined;
 }, {
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
     requiredReviewers?: number | undefined;
     requireBlindSolve?: boolean | undefined;
@@ -1484,14 +1484,14 @@ export declare const ProposePolicySchema: z.ZodEffects<z.ZodObject<{
     aiFailureBehavior: "HOLD" | "FALLBACK_TO_HUMAN" | "PROCEED_WITHOUT_AI";
     retrospectiveSampleRate: number;
     autonomyAckExpiryDays: number;
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
     aiProviderId?: string | null | undefined;
     reviewModelId?: string | null | undefined;
 }, {
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
     questionType?: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER" | undefined;
     requiredReviewers?: number | undefined;
     requireBlindSolve?: boolean | undefined;
@@ -1542,11 +1542,11 @@ export declare const QuickConfigurePolicySchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     requiredReviewers: number;
     difficultyTolerance: number;
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
 }, {
-    examId?: string | undefined;
     subjectId?: string | undefined;
+    examId?: string | undefined;
     requiredReviewers?: number | undefined;
     difficultyTolerance?: number | undefined;
 }>;
@@ -1747,12 +1747,12 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
             text: z.ZodString;
             imageId: z.ZodOptional<z.ZodString>;
         }, "strip", z.ZodTypeAny, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }, {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }>, "many">>;
         imageIds: z.ZodOptional<z.ZodArray<z.ZodString, "many">>;
@@ -1760,26 +1760,26 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
         language: z.ZodDefault<z.ZodEnum<["EN", "HI", "BILINGUAL"]>>;
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     }>;
     answerKey: z.ZodDiscriminatedUnion<"type", [z.ZodObject<{
         type: z.ZodLiteral<"MCQ_SINGLE">;
@@ -1826,10 +1826,10 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -1838,8 +1838,8 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -1849,15 +1849,15 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     content: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        stem: string;
         language: "EN" | "HI" | "BILINGUAL";
+        stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
         solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -1873,10 +1873,10 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
     metadata: {
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
-        language: "EN" | "HI" | "BILINGUAL";
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        language: "EN" | "HI" | "BILINGUAL";
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         negativeMarks: number;
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
@@ -1889,13 +1889,13 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         stem: string;
         options?: {
-            label: string;
             text: string;
+            label: string;
             imageId?: string | undefined;
         }[] | undefined;
-        imageIds?: string[] | undefined;
-        solution?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
+        solution?: string | undefined;
+        imageIds?: string[] | undefined;
     };
     answerKey: {
         type: "MCQ_SINGLE";
@@ -1912,8 +1912,8 @@ export declare const CreateNewVersionSchema: z.ZodObject<{
         type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         subjectId: string;
         difficulty: number;
-        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         marks: number;
+        cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
         estimatedTimeSeconds: number;
         topicId?: string | undefined;
         language?: "EN" | "HI" | "BILINGUAL" | undefined;
@@ -2061,6 +2061,7 @@ export declare const ApprovalVerificationResponseSchema: z.ZodObject<{
     meetsPolicyRequirements: z.ZodBoolean;
     isEligible: z.ZodBoolean;
 }, "strip", z.ZodTypeAny, {
+    isEligible: boolean;
     questionId: string;
     versionNo: number;
     contentCommitment: string;
@@ -2080,8 +2081,8 @@ export declare const ApprovalVerificationResponseSchema: z.ZodObject<{
     }[];
     allSignaturesValid: boolean;
     meetsPolicyRequirements: boolean;
-    isEligible: boolean;
 }, {
+    isEligible: boolean;
     questionId: string;
     versionNo: number;
     contentCommitment: string;
@@ -2101,7 +2102,6 @@ export declare const ApprovalVerificationResponseSchema: z.ZodObject<{
     }[];
     allSignaturesValid: boolean;
     meetsPolicyRequirements: boolean;
-    isEligible: boolean;
 }>;
 export type ApprovalVerificationResponse = z.infer<typeof ApprovalVerificationResponseSchema>;
 export declare const EligibleQuestionSchema: z.ZodObject<{
@@ -2163,56 +2163,56 @@ export declare const PaperCorpusQuestionRowSchema: z.ZodEffects<z.ZodObject<{
     correct_answer: z.ZodDefault<z.ZodOptional<z.ZodString>>;
 }, "strip", z.ZodTypeAny, {
     shift: string;
-    stem: string;
+    question_no: string;
+    subject: string;
+    topic: string;
+    question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     language: string;
+    stem: string;
+    correct_answer: string;
     source_exam: string;
     year: number;
     paper_code: string;
-    question_no: string;
-    question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    subject: string;
-    topic: string;
-    correct_answer: string;
     options?: string[] | undefined;
 }, {
-    stem: string;
-    language: string;
-    source_exam: string;
-    year: number;
     question_no: string;
     question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    shift?: string | undefined;
+    language: string;
+    stem: string;
+    source_exam: string;
+    year: number;
     options?: string[] | undefined;
-    paper_code?: string | undefined;
+    shift?: string | undefined;
     subject?: string | undefined;
     topic?: string | undefined;
     correct_answer?: string | undefined;
+    paper_code?: string | undefined;
 }>, {
     shift: string;
-    stem: string;
+    question_no: string;
+    subject: string;
+    topic: string;
+    question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     language: string;
+    stem: string;
+    correct_answer: string;
     source_exam: string;
     year: number;
     paper_code: string;
-    question_no: string;
-    question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    subject: string;
-    topic: string;
-    correct_answer: string;
     options?: string[] | undefined;
 }, {
-    stem: string;
-    language: string;
-    source_exam: string;
-    year: number;
     question_no: string;
     question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    shift?: string | undefined;
+    language: string;
+    stem: string;
+    source_exam: string;
+    year: number;
     options?: string[] | undefined;
-    paper_code?: string | undefined;
+    shift?: string | undefined;
     subject?: string | undefined;
     topic?: string | undefined;
     correct_answer?: string | undefined;
+    paper_code?: string | undefined;
 }>;
 export type PaperCorpusQuestionRow = z.infer<typeof PaperCorpusQuestionRowSchema>;
 /** JSON file top-level format */
@@ -2242,56 +2242,56 @@ export declare const PaperCorpusJsonFileSchema: z.ZodObject<{
         correct_answer: z.ZodDefault<z.ZodOptional<z.ZodString>>;
     }, "strip", z.ZodTypeAny, {
         shift: string;
-        stem: string;
+        question_no: string;
+        subject: string;
+        topic: string;
+        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         language: string;
+        stem: string;
+        correct_answer: string;
         source_exam: string;
         year: number;
         paper_code: string;
-        question_no: string;
-        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        subject: string;
-        topic: string;
-        correct_answer: string;
         options?: string[] | undefined;
     }, {
-        stem: string;
-        language: string;
-        source_exam: string;
-        year: number;
         question_no: string;
         question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        shift?: string | undefined;
+        language: string;
+        stem: string;
+        source_exam: string;
+        year: number;
         options?: string[] | undefined;
-        paper_code?: string | undefined;
+        shift?: string | undefined;
         subject?: string | undefined;
         topic?: string | undefined;
         correct_answer?: string | undefined;
+        paper_code?: string | undefined;
     }>, {
         shift: string;
-        stem: string;
+        question_no: string;
+        subject: string;
+        topic: string;
+        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         language: string;
+        stem: string;
+        correct_answer: string;
         source_exam: string;
         year: number;
         paper_code: string;
-        question_no: string;
-        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        subject: string;
-        topic: string;
-        correct_answer: string;
         options?: string[] | undefined;
     }, {
-        stem: string;
-        language: string;
-        source_exam: string;
-        year: number;
         question_no: string;
         question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        shift?: string | undefined;
+        language: string;
+        stem: string;
+        source_exam: string;
+        year: number;
         options?: string[] | undefined;
-        paper_code?: string | undefined;
+        shift?: string | undefined;
         subject?: string | undefined;
         topic?: string | undefined;
         correct_answer?: string | undefined;
+        paper_code?: string | undefined;
     }>, "many">;
 }, "strip", z.ZodTypeAny, {
     corpus: {
@@ -2300,16 +2300,16 @@ export declare const PaperCorpusJsonFileSchema: z.ZodObject<{
     };
     questions: {
         shift: string;
-        stem: string;
+        question_no: string;
+        subject: string;
+        topic: string;
+        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
         language: string;
+        stem: string;
+        correct_answer: string;
         source_exam: string;
         year: number;
         paper_code: string;
-        question_no: string;
-        question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        subject: string;
-        topic: string;
-        correct_answer: string;
         options?: string[] | undefined;
     }[];
 }, {
@@ -2318,18 +2318,18 @@ export declare const PaperCorpusJsonFileSchema: z.ZodObject<{
         licence_note?: string | undefined;
     };
     questions: {
-        stem: string;
-        language: string;
-        source_exam: string;
-        year: number;
         question_no: string;
         question_type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-        shift?: string | undefined;
+        language: string;
+        stem: string;
+        source_exam: string;
+        year: number;
         options?: string[] | undefined;
-        paper_code?: string | undefined;
+        shift?: string | undefined;
         subject?: string | undefined;
         topic?: string | undefined;
         correct_answer?: string | undefined;
+        paper_code?: string | undefined;
     }[];
 }>;
 export type PaperCorpusJsonFile = z.infer<typeof PaperCorpusJsonFileSchema>;
@@ -2488,17 +2488,17 @@ export declare const DraftCheckRequestSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     options: string[];
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
-    stem: string;
     language: string;
+    stem: string;
     subject?: string | undefined;
     topic?: string | undefined;
 }, {
     type: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     stem: string;
     options?: string[] | undefined;
-    language?: string | undefined;
     subject?: string | undefined;
     topic?: string | undefined;
+    language?: string | undefined;
 }>;
 export type DraftCheckRequest = z.infer<typeof DraftCheckRequestSchema>;
 export declare const MatchTypeEnum: z.ZodEnum<["EXACT", "NEAR", "NUMBERS_CHANGED", "OPTIONS_MATCH", "SEMANTIC"]>;
@@ -2510,15 +2510,15 @@ export declare const PastPaperCitationSchema: z.ZodObject<{
     paper_code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     question_no: z.ZodString;
 }, "strip", z.ZodTypeAny, {
+    question_no: string;
     source_exam: string;
     year: number;
-    question_no: string;
     shift?: string | null | undefined;
     paper_code?: string | null | undefined;
 }, {
+    question_no: string;
     source_exam: string;
     year: number;
-    question_no: string;
     shift?: string | null | undefined;
     paper_code?: string | null | undefined;
 }>;
@@ -2535,15 +2535,15 @@ export declare const DraftMatchSchema: z.ZodObject<{
         paper_code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         question_no: z.ZodString;
     }, "strip", z.ZodTypeAny, {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     }, {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     }>>;
@@ -2565,12 +2565,12 @@ export declare const DraftMatchSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     sourceType: "BANK" | "PAST_PAPER";
     matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-    riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+    riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
     overallScore: number;
     citation?: {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     } | undefined;
@@ -2584,12 +2584,12 @@ export declare const DraftMatchSchema: z.ZodObject<{
 }, {
     sourceType: "BANK" | "PAST_PAPER";
     matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-    riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+    riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
     overallScore: number;
     citation?: {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     } | undefined;
@@ -2616,15 +2616,15 @@ export declare const DraftCheckResponseSchema: z.ZodObject<{
             paper_code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             question_no: z.ZodString;
         }, "strip", z.ZodTypeAny, {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         }, {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         }>>;
@@ -2646,12 +2646,12 @@ export declare const DraftCheckResponseSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         sourceType: "BANK" | "PAST_PAPER";
         matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-        riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+        riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
         overallScore: number;
         citation?: {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         } | undefined;
@@ -2665,12 +2665,12 @@ export declare const DraftCheckResponseSchema: z.ZodObject<{
     }, {
         sourceType: "BANK" | "PAST_PAPER";
         matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-        riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+        riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
         overallScore: number;
         citation?: {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         } | undefined;
@@ -2684,16 +2684,16 @@ export declare const DraftCheckResponseSchema: z.ZodObject<{
     }>, "many">;
     checkedAt: z.ZodString;
 }, "strip", z.ZodTypeAny, {
-    riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+    riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
     matches: {
         sourceType: "BANK" | "PAST_PAPER";
         matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-        riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+        riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
         overallScore: number;
         citation?: {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         } | undefined;
@@ -2707,16 +2707,16 @@ export declare const DraftCheckResponseSchema: z.ZodObject<{
     }[];
     checkedAt: string;
 }, {
-    riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+    riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
     matches: {
         sourceType: "BANK" | "PAST_PAPER";
         matchType: "EXACT" | "NEAR" | "NUMBERS_CHANGED" | "OPTIONS_MATCH" | "SEMANTIC";
-        riskLevel: "NONE" | "LOW" | "MEDIUM" | "HIGH" | "EXACT";
+        riskLevel: "MEDIUM" | "NONE" | "LOW" | "HIGH" | "EXACT";
         overallScore: number;
         citation?: {
+            question_no: string;
             source_exam: string;
             year: number;
-            question_no: string;
             shift?: string | null | undefined;
             paper_code?: string | null | undefined;
         } | undefined;
@@ -2740,33 +2740,33 @@ export declare const SubmitJustificationSchema: z.ZodObject<{
         paper_code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         question_no: z.ZodString;
     }, "strip", z.ZodTypeAny, {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     }, {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     }>>;
 }, "strip", z.ZodTypeAny, {
     justification: string;
     pastPaperCitation?: {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     } | undefined;
 }, {
     justification: string;
     pastPaperCitation?: {
+        question_no: string;
         source_exam: string;
         year: number;
-        question_no: string;
         shift?: string | null | undefined;
         paper_code?: string | null | undefined;
     } | undefined;
@@ -2857,11 +2857,11 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     sourceQuestionId: z.ZodOptional<z.ZodString>;
     seedConcept: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
-    examId: string;
     subjectId: string;
+    count: number;
+    examId: string;
     language: "EN" | "HI" | "BILINGUAL";
     cognitiveLevel: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE";
-    count: number;
     questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     targetDifficulty: number;
     topicId?: string | undefined;
@@ -2870,13 +2870,13 @@ export declare const CreateAiGenerationBatchSchema: z.ZodObject<{
     sourceQuestionId?: string | undefined;
     seedConcept?: string | undefined;
 }, {
-    examId: string;
     subjectId: string;
+    examId: string;
     questionType: "MCQ_SINGLE" | "MCQ_MULTI" | "INTEGER";
     topicId?: string | undefined;
+    count?: number | undefined;
     language?: "EN" | "HI" | "BILINGUAL" | undefined;
     cognitiveLevel?: "REMEMBER" | "UNDERSTAND" | "APPLY" | "ANALYZE" | "EVALUATE" | "CREATE" | undefined;
-    count?: number | undefined;
     providerId?: string | undefined;
     targetDifficulty?: number | undefined;
     reviewProviderId?: string | undefined;

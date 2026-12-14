@@ -1,10 +1,8 @@
-import { QuestionStatus } from './schemas';
-
 export enum BankOverviewBucket {
   ELIGIBLE = 'ELIGIBLE',
-  PENDING_REVIEWER = 'PENDING_REVIEWER',
-  PENDING_MODERATOR = 'PENDING_MODERATOR',
-  PENDING_EXAMINER = 'PENDING_EXAMINER',
+  IN_AI_REVIEW = 'IN_AI_REVIEW',
+  RETURNED_TO_EXAMINER = 'RETURNED_TO_EXAMINER',
+  NOT_YET_SUBMITTED = 'NOT_YET_SUBMITTED',
   EXCLUDED = 'EXCLUDED',
 }
 
@@ -12,64 +10,58 @@ export const ALL_QUESTION_STATUSES = [
   'DRAFT',
   'SUBMITTED',
   'SCREENING',
-  'DUPLICATE_FLAGGED',
-  'READY_FOR_REVIEW',
-  'UNDER_REVIEW',
-  'CHANGES_REQUESTED',
-  'MODERATION',
+  'AI_REVIEW',
   'APPROVED',
-  'REJECTED',
-  'WITHDRAWN',
+  'REJECTED_DUPLICATE',
+  'REJECTED_BY_AI',
   'RETIRED',
+  'WITHDRAWN',
 ] as const;
 
 export interface ClassifyQuestionInput {
-  status: QuestionStatus | string;
+  status: string;
   isEligible?: boolean;
-  hasPendingModeratorAction?: boolean;
+  hasNewerVersion?: boolean;
+  isLineageLocked?: boolean;
 }
 
 /**
- * Classifies a question version into one of the 4 Bank Overview buckets or marks it explicitly EXCLUDED.
- *
- * Requirements:
- * 1. Question bank (eligible): versions in eligible_question_versions.
- * 2. Pending reviewer review: SUBMITTED, SCREENING, READY_FOR_REVIEW, UNDER_REVIEW, DUPLICATE_FLAGGED (awaiting screening/review).
- * 3. Pending moderator review: MODERATION or DUPLICATE_FLAGGED awaiting a moderator decision.
- * 4. Pending examiner submission: DRAFT or CHANGES_REQUESTED.
- *
- * Explicitly excluded: APPROVED but not eligible, REJECTED, WITHDRAWN, RETIRED.
+ * Maps a question version into one of the 4 admin Paper Generation dashboard buckets
+ * or an explicit EXCLUDED bucket (Section 10):
+ * 1. ELIGIBLE: in eligible_question_versions
+ * 2. IN_AI_REVIEW: SUBMITTED, SCREENING, AI_REVIEW
+ * 3. RETURNED_TO_EXAMINER: REJECTED_BY_AI or REJECTED_DUPLICATE whose lineage has no newer version and is not LOCKED
+ * 4. NOT_YET_SUBMITTED: DRAFT
+ * EXCLUDED: APPROVED not eligible, RETIRED, WITHDRAWN, superseded rejections, locked lineages.
  */
 export function classifyQuestionState(input: ClassifyQuestionInput): BankOverviewBucket {
-  const { status, isEligible = false, hasPendingModeratorAction = false } = input;
+  const {
+    status,
+    isEligible = false,
+    hasNewerVersion = false,
+    isLineageLocked = false,
+  } = input;
 
   switch (status) {
     case 'APPROVED':
       return isEligible ? BankOverviewBucket.ELIGIBLE : BankOverviewBucket.EXCLUDED;
 
-    case 'DRAFT':
-    case 'CHANGES_REQUESTED':
-      return BankOverviewBucket.PENDING_EXAMINER;
-
-    case 'MODERATION':
-      return BankOverviewBucket.PENDING_MODERATOR;
-
-    case 'DUPLICATE_FLAGGED':
-      return hasPendingModeratorAction
-        ? BankOverviewBucket.PENDING_MODERATOR
-        : BankOverviewBucket.PENDING_REVIEWER;
-
     case 'SUBMITTED':
     case 'SCREENING':
-    case 'READY_FOR_REVIEW':
-    case 'UNDER_REVIEW':
-      return BankOverviewBucket.PENDING_REVIEWER;
+    case 'AI_REVIEW':
+      return BankOverviewBucket.IN_AI_REVIEW;
 
-    case 'REJECTED':
-    case 'WITHDRAWN':
+    case 'REJECTED_BY_AI':
+    case 'REJECTED_DUPLICATE':
+      return !hasNewerVersion && !isLineageLocked
+        ? BankOverviewBucket.RETURNED_TO_EXAMINER
+        : BankOverviewBucket.EXCLUDED;
+
+    case 'DRAFT':
+      return BankOverviewBucket.NOT_YET_SUBMITTED;
+
     case 'RETIRED':
-      return BankOverviewBucket.EXCLUDED;
-
+    case 'WITHDRAWN':
     default:
       return BankOverviewBucket.EXCLUDED;
   }

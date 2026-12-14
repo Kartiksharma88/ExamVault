@@ -1,27 +1,25 @@
-import { QuestionStatus } from './schemas';
 export declare enum BankOverviewBucket {
     ELIGIBLE = "ELIGIBLE",
-    PENDING_REVIEWER = "PENDING_REVIEWER",
-    PENDING_MODERATOR = "PENDING_MODERATOR",
-    PENDING_EXAMINER = "PENDING_EXAMINER",
+    IN_AI_REVIEW = "IN_AI_REVIEW",
+    RETURNED_TO_EXAMINER = "RETURNED_TO_EXAMINER",
+    NOT_YET_SUBMITTED = "NOT_YET_SUBMITTED",
     EXCLUDED = "EXCLUDED"
 }
-export declare const ALL_QUESTION_STATUSES: readonly ["DRAFT", "SUBMITTED", "SCREENING", "DUPLICATE_FLAGGED", "READY_FOR_REVIEW", "UNDER_REVIEW", "CHANGES_REQUESTED", "MODERATION", "APPROVED", "REJECTED", "WITHDRAWN", "RETIRED"];
+export declare const ALL_QUESTION_STATUSES: readonly ["DRAFT", "SUBMITTED", "SCREENING", "AI_REVIEW", "APPROVED", "REJECTED_DUPLICATE", "REJECTED_BY_AI", "RETIRED", "WITHDRAWN"];
 export interface ClassifyQuestionInput {
-    status: QuestionStatus | string;
+    status: string;
     isEligible?: boolean;
-    hasPendingModeratorAction?: boolean;
+    hasNewerVersion?: boolean;
+    isLineageLocked?: boolean;
 }
 /**
- * Classifies a question version into one of the 4 Bank Overview buckets or marks it explicitly EXCLUDED.
- *
- * Requirements:
- * 1. Question bank (eligible): versions in eligible_question_versions.
- * 2. Pending reviewer review: SUBMITTED, SCREENING, READY_FOR_REVIEW, UNDER_REVIEW, DUPLICATE_FLAGGED (awaiting screening/review).
- * 3. Pending moderator review: MODERATION or DUPLICATE_FLAGGED awaiting a moderator decision.
- * 4. Pending examiner submission: DRAFT or CHANGES_REQUESTED.
- *
- * Explicitly excluded: APPROVED but not eligible, REJECTED, WITHDRAWN, RETIRED.
+ * Maps a question version into one of the 4 admin Paper Generation dashboard buckets
+ * or an explicit EXCLUDED bucket (Section 10):
+ * 1. ELIGIBLE: in eligible_question_versions
+ * 2. IN_AI_REVIEW: SUBMITTED, SCREENING, AI_REVIEW
+ * 3. RETURNED_TO_EXAMINER: REJECTED_BY_AI or REJECTED_DUPLICATE whose lineage has no newer version and is not LOCKED
+ * 4. NOT_YET_SUBMITTED: DRAFT
+ * EXCLUDED: APPROVED not eligible, RETIRED, WITHDRAWN, superseded rejections, locked lineages.
  */
 export declare function classifyQuestionState(input: ClassifyQuestionInput): BankOverviewBucket;
 //# sourceMappingURL=bank-buckets.d.ts.map

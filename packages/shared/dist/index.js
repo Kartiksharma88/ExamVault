@@ -17,6 +17,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.verifyShareCommitment = exports.reconstructKeyShamir = exports.splitKeyShamir = exports.sealShareToCustodian = exports.unsealShareFromCustodian = exports.generateCustodianKeyPair = void 0;
 __exportStar(require("./schemas"), exports);
 __exportStar(require("./bank-buckets"), exports);
+__exportStar(require("./cap-readiness"), exports);
 __exportStar(require("./blueprint.schema"), exports);
 __exportStar(require("./csv.utils"), exports);
 __exportStar(require("./crypto.vault"), exports);
