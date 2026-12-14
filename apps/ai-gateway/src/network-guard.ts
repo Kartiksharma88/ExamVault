@@ -6,14 +6,17 @@ import * as net from 'net';
  * - HOSTED: Only hosts explicitly present in AI_HOSTED_ALLOWLIST are allowed (HTTPS required unless explicitly allowlisted for local dev).
  */
 export function assertNetworkPolicy(
-  providerType: 'MOCK' | 'LOCAL' | 'HOSTED',
+  providerType: 'MOCK' | 'LOCAL',
   baseUrl?: string,
 ): URL | null {
   if (providerType === 'MOCK') {
     return null;
   }
+  if (providerType !== 'LOCAL') {
+    throw new Error(`NETWORK_POLICY_VIOLATION: Unsupported providerType "${providerType}" (only MOCK and LOCAL are permitted)`);
+  }
   if (!baseUrl) {
-    throw new Error(`NETWORK_POLICY_VIOLATION: baseUrl is required for ${providerType} provider`);
+    throw new Error(`NETWORK_POLICY_VIOLATION: baseUrl is required for LOCAL provider`);
   }
 
   let parsed: URL;
@@ -28,40 +31,11 @@ export function assertNetworkPolicy(
   }
 
   const hostname = parsed.hostname.toLowerCase();
-
-  if (providerType === 'LOCAL') {
-    if (!isInternalHostname(hostname)) {
-      throw new Error(
-        `NETWORK_POLICY_VIOLATION: LOCAL provider cannot reach external host "${hostname}"`,
-      );
-    }
-    return parsed;
-  }
-
-  // HOSTED provider: strict allowlist check
-  const allowlistRaw = process.env.AI_HOSTED_ALLOWLIST || '';
-  const allowlist = allowlistRaw
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (allowlist.length === 0) {
+  if (!isInternalHostname(hostname)) {
     throw new Error(
-      'NETWORK_POLICY_VIOLATION: AI_HOSTED_ALLOWLIST is empty; hosted egress is denied by default (fail-closed)',
+      `NETWORK_POLICY_VIOLATION: LOCAL provider cannot reach external host "${hostname}"`,
     );
   }
-
-  const hostWithPort = parsed.host.toLowerCase();
-  if (!allowlist.includes(hostname) && !allowlist.includes(hostWithPort)) {
-    throw new Error(
-      `NETWORK_POLICY_VIOLATION: Host "${hostWithPort}" is not in AI_HOSTED_ALLOWLIST`,
-    );
-  }
-
-  if (parsed.protocol !== 'https:' && !isInternalHostname(hostname)) {
-    throw new Error('NETWORK_POLICY_VIOLATION: HOSTED external providers must use HTTPS');
-  }
-
   return parsed;
 }
 

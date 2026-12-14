@@ -76,7 +76,7 @@ describe('ai-gateway', () => {
     expect(() => assertModelPinned('qwen3.5:9b', '2026-11-30')).not.toThrow();
   });
 
-  it('enforces LOCAL no-outbound-network and HOSTED allowlist', () => {
+  it('enforces LOCAL no-outbound-network and rejects HOSTED providers', () => {
     expect(() => assertNetworkPolicy('LOCAL', 'https://api.openai.com/v1')).toThrow(
       /NETWORK_POLICY_VIOLATION/,
     );
@@ -84,11 +84,8 @@ describe('ai-gateway', () => {
     expect(() => assertNetworkPolicy('LOCAL', 'http://127.0.0.1:11434/v1')).not.toThrow();
 
     expect(() =>
-      assertNetworkPolicy('HOSTED', 'https://evil.example.com/v1/chat/completions'),
+      assertNetworkPolicy('HOSTED' as any, 'https://ai-services.mietjmu.in/gateway/llm/chat'),
     ).toThrow(/NETWORK_POLICY_VIOLATION/);
-    expect(() =>
-      assertNetworkPolicy('HOSTED', 'https://ai-services.mietjmu.in/gateway/llm/chat'),
-    ).not.toThrow();
   });
 
   it('neutralizes delimiter breakout attempts in untrusted question data (P1)', () => {

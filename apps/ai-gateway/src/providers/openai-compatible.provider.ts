@@ -20,7 +20,7 @@ import { assertNetworkPolicy } from '../network-guard';
 import { buildGenerateMessages, buildReviewMessages, buildSolveMessages } from '../prompt-defense';
 import { GatewayError } from '../reliability';
 
-function resolveEndpointUrl(baseUrl: string, providerType: 'LOCAL' | 'HOSTED'): string {
+function resolveEndpointUrl(baseUrl: string, providerType: 'LOCAL'): string {
   let clean = baseUrl.replace(/\/+$/, '');
   if (providerType === 'LOCAL') {
     // On Windows, Ollama binds 127.0.0.1 (IPv4) while Node fetch may try ::1 for localhost
@@ -32,15 +32,13 @@ function resolveEndpointUrl(baseUrl: string, providerType: 'LOCAL' | 'HOSTED'): 
   return `${clean}/v1/chat/completions`;
 }
 
-function resolveApiKey(providerType: 'LOCAL' | 'HOSTED', apiKeyRef?: string): string | undefined {
+function resolveApiKey(_providerType: 'LOCAL', apiKeyRef?: string): string | undefined {
   if (apiKeyRef) {
     // apiKeyRef is an environment variable name (never a raw key in DB)
     const fromEnv = process.env[apiKeyRef];
     if (fromEnv) return fromEnv;
   }
-  return providerType === 'HOSTED'
-    ? process.env.AI_HOSTED_API_KEY
-    : process.env.AI_LOCAL_API_KEY;
+  return process.env.AI_LOCAL_API_KEY;
 }
 
 function extractJsonText(raw: string): string {
@@ -73,7 +71,7 @@ function computeParamsHash(config: ProviderRuntimeConfig): string {
  * Disables provider-side storage/reuse options (store: false, no tools, no web search, no file uploads).
  */
 export class OpenAiCompatibleProvider implements AiProvider {
-  constructor(readonly providerType: 'LOCAL' | 'HOSTED') {}
+  constructor(readonly providerType: 'LOCAL' = 'LOCAL') {}
 
   private async callChat(
     config: ProviderRuntimeConfig,
@@ -84,14 +82,6 @@ export class OpenAiCompatibleProvider implements AiProvider {
 
     const endpoint = resolveEndpointUrl(config.baseUrl!, this.providerType);
     const apiKey = resolveApiKey(this.providerType, config.apiKeyRef);
-    if (this.providerType === 'HOSTED' && !apiKey) {
-      throw new GatewayError(
-        'MISSING_API_KEY',
-        'Hosted provider API key is not configured in environment/KeyProvider',
-        401,
-        false,
-      );
-    }
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -105,6 +95,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       model: config.modelId,
       messages,
       temperature: config.temperature,
+      seed: 42,
       max_tokens: config.maxTokens,
       store: false,
       stream: false,

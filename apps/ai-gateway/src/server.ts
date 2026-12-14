@@ -43,7 +43,6 @@ export function createGatewayApp(options?: { token?: string }): {
   const providers: Record<ProviderType, AiProvider> = {
     MOCK: new MockProvider(),
     LOCAL: new OpenAiCompatibleProvider('LOCAL'),
-    HOSTED: new OpenAiCompatibleProvider('HOSTED'),
   };
 
   const state: GatewayRuntimeState = {
@@ -51,7 +50,6 @@ export function createGatewayApp(options?: { token?: string }): {
     circuitBreakers: new Map([
       ['MOCK', new CircuitBreaker(5, 30000)],
       ['LOCAL', new CircuitBreaker(5, 30000)],
-      ['HOSTED', new CircuitBreaker(5, 30000)],
     ]),
     rateLimiter: new SlidingWindowRateLimiter(),
     budgetTracker: new BudgetTracker(),

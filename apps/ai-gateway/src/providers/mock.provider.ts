@@ -155,9 +155,23 @@ export class MockProvider implements AiProvider {
       });
     }
 
+    let bestFitTopic = input.question.topicName || input.topicNames?.[0] || 'General';
+    let topicConfidence = 0.95;
+    if (stem.includes('[TEST_TOPIC_MISMATCH_HIGH]')) {
+      bestFitTopic =
+        input.topicNames?.find((t) => t !== input.question.topicName) || 'Mismatched Topic';
+      topicConfidence = 0.92;
+    } else if (stem.includes('[TEST_TOPIC_MISMATCH_LOW]')) {
+      bestFitTopic =
+        input.topicNames?.find((t) => t !== input.question.topicName) || 'Mismatched Topic';
+      topicConfidence = 0.55;
+    }
+
     return {
       result: {
         flags,
+        bestFitTopic,
+        topicConfidence,
         topicFitScore: 0.95,
         clarityScore: flags.some((f) => f.severity === 'HIGH') ? 0.45 : 0.92,
         languageScore: 0.96,

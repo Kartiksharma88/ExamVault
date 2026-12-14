@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const PROMPT_TEMPLATE_VERSION = 'v1.0.0';
 
-export const ProviderTypeSchema = z.enum(['MOCK', 'LOCAL', 'HOSTED']);
+export const ProviderTypeSchema = z.enum(['MOCK', 'LOCAL']);
 export type ProviderType = z.infer<typeof ProviderTypeSchema>;
 
 export const QuestionTypeSchema = z.enum(['MCQ_SINGLE', 'MCQ_MULTI', 'INTEGER']);
@@ -37,7 +37,7 @@ export const ProviderRuntimeConfigSchema = z.object({
   apiKeyRef: z.string().min(1).max(128).optional(),
   timeoutMs: z.number().int().min(500).max(300000).default(60000),
   maxTokens: z.number().int().min(64).max(8192).default(1500),
-  temperature: z.number().min(0).max(1).default(0.1),
+  temperature: z.number().min(0).max(1).default(0),
 });
 export type ProviderRuntimeConfig = z.infer<typeof ProviderRuntimeConfigSchema>;
 
@@ -84,23 +84,20 @@ export const ReviewRequestSchema = z.object({
   provider: ProviderRuntimeConfigSchema,
   question: MinimalQuestionPayloadSchema,
   checks: z.array(AiCheckTypeSchema).min(1),
-  optionalAnswerKey: z
-    .object({
-      type: QuestionTypeSchema,
-      correct: z.union([z.string(), z.array(z.string()), z.number().int()]),
-    })
-    .optional(),
+  topicNames: z.array(z.string().min(1).max(255)).optional(),
 });
 export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
 
 export const ReviewOutputSchema = z.object({
   flags: z.array(AiFlagSchema),
+  bestFitTopic: z.string().min(1).max(255).optional(),
+  topicConfidence: z.number().min(0).max(1).optional(),
   topicFitScore: z.number().min(0).max(1),
   clarityScore: z.number().min(0).max(1),
   languageScore: z.number().min(0).max(1),
   estimatedDifficulty: z.number().min(0).max(100),
   estimatedTimeSeconds: z.number().int().min(10).max(3600),
-  summary: z.string().min(1).max(2000),
+  summary: z.string().min(1).max(300),
 });
 export type ReviewOutput = z.infer<typeof ReviewOutputSchema>;
 

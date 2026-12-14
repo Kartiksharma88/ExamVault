@@ -94,19 +94,16 @@ services:
     environment:
       AI_GATEWAY_PORT: 8002
       AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-examvault_ai_gateway_dev_token}
-      AI_HOSTED_ALLOWLIST: ${AI_HOSTED_ALLOWLIST:-}
-      AI_HOSTED_API_KEY: ${AI_HOSTED_API_KEY:-}
       AI_LOCAL_API_KEY: ${AI_LOCAL_API_KEY:-}
       AI_MONTHLY_TOKEN_BUDGET: ${AI_MONTHLY_TOKEN_BUDGET:-10000000}
       AI_PER_REQUEST_TOKEN_CAP: ${AI_PER_REQUEST_TOKEN_CAP:-4096}
       AI_RATE_LIMIT_GLOBAL_PER_MIN: ${AI_RATE_LIMIT_GLOBAL_PER_MIN:-120}
       AI_RATE_LIMIT_EXAM_PER_MIN: ${AI_RATE_LIMIT_EXAM_PER_MIN:-60}
-      AI_MAX_CONCURRENCY: ${AI_MAX_CONCURRENCY:-8}
+      AI_MAX_CONCURRENCY: ${AI_MAX_CONCURRENCY:-1}
       AI_KILL_SWITCH: ${AI_KILL_SWITCH:-false}
-    # For LOCAL-only isolation, remove app_net and keep only internal_net
+    # Strictly internal network only: no outbound internet, no published ports
     networks:
       - internal_net
-      - app_net
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
