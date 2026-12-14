@@ -16,7 +16,6 @@ import { AdminPoliciesPage } from './pages/AdminPoliciesPage';
 import { AdminGenerationPage } from './pages/AdminGenerationPage';
 import { AdminCorpusPage } from './pages/AdminCorpusPage';
 import { AdminAiPage } from './pages/AdminAiPage';
-import { AdminExaminersPage } from './pages/AdminExaminersPage';
 import { VersionHistoryModal } from './components/VersionHistoryModal';
 import { AuthorFeedbackModal } from './components/AuthorFeedbackModal';
 import { Lock,
