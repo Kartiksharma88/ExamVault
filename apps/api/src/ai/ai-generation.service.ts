@@ -28,6 +28,12 @@ export class AiGenerationService {
    * Returns ONLY counts and statuses to ADMIN (H5: ADMIN never reads generated questions).
    */
   async createAndRunBatch(input: CreateAiGenerationBatchInput, adminId: string) {
+    if (process.env.AI_GENERATION_BATCH_ENABLED !== 'true') {
+      throw new ForbiddenException(
+        'FEATURE_DISABLED: AI question generation batch is disabled',
+      );
+    }
+
     if (await this.governance.isKillSwitchActive(input.examId)) {
       throw new ForbiddenException('KILL_SWITCH_ACTIVE: AI question generation is disabled');
     }
