@@ -272,3 +272,35 @@ Generated reports are located in `docs/experiments/`:
 - [apps/witness-service/](file:///c:/Users/G.P.Tech.%20Solutions/Desktop/ExamVault/apps/witness-service/) — Standalone append-only External Witness service.
 - [ARCHITECTURE.md](file:///c:/Users/G.P.Tech.%20Solutions/Desktop/ExamVault/ARCHITECTURE.md) — System state machine diagram, screening pipeline sequence, and blind review flow.
 - [openapi.json](file:///c:/Users/G.P.Tech.%20Solutions/Desktop/ExamVault/openapi.json) — Complete OpenAPI 3.0 specification covering Step 1, 2, and 3 audit endpoints.
+
+
+## Question-Intake Redesign (Examiner Selection, Share Caps, Local AI & Calibration)
+
+### Running with `MockProvider` (Offline / CI)
+1. Copy `.env.example` to `.env` and set `AI_PROVIDER_MODE=MOCK`.
+2. Run database migrations & synthetic seed:
+   ```bash
+   pnpm db:migrate
+   pnpm db:seed
+   ```
+3. Run all unit & integration tests:
+   ```bash
+   pnpm test
+   pnpm lint
+   ```
+
+### Adding a Local Model & Running Calibration
+1. Download and pin an OpenAI-compatible local model (e.g. Ollama `qwen2.5:3b`) on the internal Docker network (`internal_net` only — no outbound internet, no published host ports).
+2. Set `AI_LOCAL_ENABLED=true`, `AI_LOCAL_BASE_URL=http://ollama:11434`, `AI_LOCAL_MODEL_ID=qwen2.5:3b`, and `AI_LOCAL_MODEL_VERSION=<digest>` in `.env`.
+3. Run the calibration harness against a verified, licensed dataset (>= 200 samples per subject):
+   ```bash
+   pnpm ai:calibrate -- --dataset scripts/fixtures/synthetic-calibration-dataset.json
+   ```
+   *(Replace the synthetic fixture with a real licensed dataset before production use.)*
+4. Import `docs/calibration-report.json` via `POST /ai/calibration/import` (Admin 1) and approve via `POST /ai/calibration/:id/approve` (Admin 2) to open the intake gate.
+
+### Running the Leak-Exposure Evaluation
+```bash
+pnpm eval:leak
+```
+Outputs `docs/leak-exposure-report.md` and `docs/leak-exposure-report.csv` comparing 500 papers with author caps ON vs. 500 OFF, plus a cap sweep (3%, 5%, 10%, 20%).

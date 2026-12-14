@@ -1,0 +1,7 @@
+label,cap_percent,papers_requested,papers_feasible,infeasible_count,infeasibility_rate,max_questions_mean,max_questions_p50,max_questions_p95,max_questions_worst,worst_exposed_fraction,mean_exposed_fraction,solver_time_p50_ms,solver_time_p95_ms
+CAPS_ON_5PCT,5,20,20,0,0,8,8,8,8,0.0444,0.0444,492.54,679.68
+CAPS_OFF,OFF,20,20,0,0,11.05,11,12,12,0.0667,0.0614,335.62,790.71
+SWEEP_3PCT,3,10,0,10,1,0,0,0,0,0,0,240.33,344.57
+SWEEP_5PCT,5,10,10,0,0,8,8,8,8,0.0444,0.0444,478.3,521.67
+SWEEP_10PCT,10,10,10,0,0,11.5,11,14.65,16,0.0889,0.0639,854.46,922.66
+SWEEP_20PCT,20,10,10,0,0,11.3,11.5,13.1,14,0.0778,0.0628,1324.23,1450.77

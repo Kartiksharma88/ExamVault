@@ -586,7 +586,7 @@ export class OriginalityService implements OnModuleInit {
         report,
         targetStatus,
         persistedStatus,
-        isBlockingMatch: targetStatus !== 'READY_FOR_REVIEW',
+        isBlockingMatch: targetStatus === 'REJECTED_DUPLICATE',
         isBlocked,
         riskLevel,
         highestScore,

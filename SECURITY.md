@@ -254,3 +254,15 @@ Step 4 and Step 5 protect examination papers during on-the-fly automated generat
 - **Disabling & Deletion Control**: Decommissioning or disabling a corpus requires a written administrative justification and step-up MFA, immediately disassociates the corpus documents from the live index, and emits a signed audit record `CORPUS_DISABLED`.
 
 
+
+
+## Honest Limits of the Redesigned AI-Intake Architecture
+
+1. **AI as the Sole Quality Gate**: Removing human `REVIEWER` and `MODERATOR` roles means the local AI model is now the only automated quality gate after originality screening. It can approve a mathematically or factually wrong question if the model shares the author's misconception.
+2. **Unanimous Agreement Reduces but Does Not Eliminate Risk**: Requiring `min_key_agreement = 3` (unanimous across 3 blind solves) filters out random/unstable model errors, not systematic model blind spots.
+3. **Weak Local Models**: Smaller on-premise models can produce higher false-reject rates (blocking valid questions) and higher miss rates (failing to detect subtle flaws or multiple defensible options).
+4. **Uncalibrated Difficulty and Time Estimates**: `final_difficulty` and `final_time_seconds` (`COMBINED_ESTIMATE`) are averages of uncalibrated examiner and AI estimates; they are not empirically calibrated against candidate response data (IRT/CTT).
+5. **Share Caps Limit Single-Examiner Leakage, Not Multi-Examiner Collusion**: Bank-level and paper-level share caps bound the fraction of a paper exposed if one examiner leaks their entire portfolio, but do not prevent collusion across multiple examiners.
+6. **Examiners Know Their Own Questions**: An examiner always knows the questions they authored; confidentiality depends on examiner selection diversity and quarantine controls.
+7. **Share-Cap Assumptions**: The effectiveness of share caps relies on `target_bank_size` and `distinct_examiners` representing real, independent examiners rather than sybil/sockpuppet accounts.
+8. **System-Signed Approvals**: `ai_intake_approvals` are signed by a dedicated system key (`KeyProvider`) rather than named human reviewer signatures, providing cryptographic integrity of the automated decision inputs rather than individual human accountability.

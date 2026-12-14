@@ -144,6 +144,20 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
                   <div className="absolute left-0 mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 px-1 z-50 animate-in fade-in-50 zoom-in-95 duration-100">
                     <button
                       onClick={() => {
+                        onSelectTab('admin-examiners');
+                        setAdminMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition ${
+                        currentTab === 'admin-examiners'
+                          ? 'bg-red-50 text-red-700'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 text-red-600" />
+                      <span>Examiner Applications & Selection</span>
+                    </button>
+                    <button
+                      onClick={() => {
                         onSelectTab('admin-users');
                         setAdminMenuOpen(false);
                       }}

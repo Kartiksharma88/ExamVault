@@ -11,15 +11,22 @@ import { KeyRound,
   Check,
 } from '../lib/icons';
 
+import { ExaminerRegisterPage } from './ExaminerRegisterPage';
+
 export const LoginPage: React.FC = () => {
   const { login, verifyMfa, cancelMfa, mfaPending } = useAuth();
 
+  const [showRegister, setShowRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpToken, setTotpToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
+
+  if (showRegister) {
+    return <ExaminerRegisterPage onBackToLogin={() => setShowRegister(false)} />;
+  }
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -339,23 +346,6 @@ export const LoginPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => fillQuickCreds('reviewer1@examvault.local', 'Examiner@2024!pass')}
-                className="px-1.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-[11px] text-slate-700 hover:text-slate-900 border border-slate-200 text-center transition-colors font-medium truncate"
-                title="reviewer1@examvault.local / Examiner@2024!pass"
-              >
-                Reviewer
-              </button>
-              <button
-                type="button"
-                onClick={() => fillQuickCreds('moderator1@examvault.local', 'Examiner@2024!pass')}
-                className="px-1.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-[11px] text-slate-700 hover:text-slate-900 border border-slate-200 text-center transition-colors font-medium truncate"
-                title="moderator1@examvault.local / Examiner@2024!pass"
-              >
-                Moderator
-              </button>
-              
-              <button
-                type="button"
                 onClick={() => fillQuickCreds('auditor@examvault.local', 'Examiner@2024!pass')}
                 className="px-1.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-[11px] text-slate-700 hover:text-slate-900 border border-slate-200 text-center transition-colors font-medium truncate"
                 title="auditor@examvault.local / Examiner@2024!pass"
@@ -364,6 +354,15 @@ export const LoginPage: React.FC = () => {
               </button>
             </div>
 
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => setShowRegister(true)}
+                className="text-xs font-semibold text-red-700 hover:text-red-800 underline"
+              >
+                New Examiner? Apply & Register Here
+              </button>
+            </div>
           </div>
         </div>
       </div>

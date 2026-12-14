@@ -16,6 +16,7 @@ import { AdminPoliciesPage } from './pages/AdminPoliciesPage';
 import { AdminGenerationPage } from './pages/AdminGenerationPage';
 import { AdminCorpusPage } from './pages/AdminCorpusPage';
 import { AdminAiPage } from './pages/AdminAiPage';
+import { AdminExaminersPage } from './pages/AdminExaminersPage';
 import { VersionHistoryModal } from './components/VersionHistoryModal';
 import { AuthorFeedbackModal } from './components/AuthorFeedbackModal';
 import { Lock,
@@ -56,6 +57,7 @@ const isTabAllowedForRole = (tab: string, role?: string): boolean => {
         'admin-policies',
         'admin-corpus',
         'admin-ai',
+        'admin-examiners',
         'audit',
         'stats',
       ].includes(tab);
@@ -172,6 +174,7 @@ const MainLayout: React.FC = () => {
         {resolvedTab === 'admin-policies' && <AdminPoliciesPage />}
         {resolvedTab === 'admin-corpus' && <AdminCorpusPage />}
         {resolvedTab === 'admin-ai' && <AdminAiPage />}
+        {resolvedTab === 'admin-examiners' && <AdminExaminersPage />}
 
 
         {/* Auditor Tab */}

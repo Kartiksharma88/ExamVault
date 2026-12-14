@@ -612,14 +612,14 @@ export const AdminGenerationPage: React.FC = () => {
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="text-[11px] uppercase tracking-wider font-bold text-slate-600">
-                        In Review
+                        In AI review
                       </div>
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold">
                         In Progress
                       </span>
                     </div>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2">
-                      {bankOverview.overall.pendingReviewerCount}
+                      {bankOverview.overall.inAiReviewCount ?? 0}
                     </div>
                     
                   </div>
@@ -627,11 +627,11 @@ export const AdminGenerationPage: React.FC = () => {
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="text-[11px] uppercase tracking-wider font-bold text-slate-600">
-                        In Moderation
+                        Returned to examiners
                       </div>
-                      {bankOverview.overall.pendingModeratorCount > 0 ? (
+                      {(bankOverview.overall.returnedToExaminerCount ?? 0) > 0 ? (
                         <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
-                          Action Needed
+                          Returned
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold">
@@ -640,7 +640,7 @@ export const AdminGenerationPage: React.FC = () => {
                       )}
                     </div>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2">
-                      {bankOverview.overall.pendingModeratorCount}
+                      {bankOverview.overall.returnedToExaminerCount ?? 0}
                     </div>
                     
                   </div>
@@ -648,14 +648,14 @@ export const AdminGenerationPage: React.FC = () => {
                   <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="text-[11px] uppercase tracking-wider font-bold text-slate-600">
-                        Examiner Drafts
+                        Not yet submitted
                       </div>
                       <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold">
                         Drafts
                       </span>
                     </div>
                     <div className="text-3xl font-extrabold text-slate-900 mt-2">
-                      {bankOverview.overall.pendingExaminerCount}
+                      {bankOverview.overall.notYetSubmittedCount ?? 0}
                     </div>
                     
                   </div>
@@ -674,10 +674,10 @@ export const AdminGenerationPage: React.FC = () => {
                     <thead className="bg-slate-50 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
                       <tr>
                         <th className="px-6 py-3">Subject</th>
-                        <th className="px-6 py-3 text-slate-900 font-bold">Eligible</th>
-                        <th className="px-6 py-3 text-slate-600">In Review</th>
-                        <th className="px-6 py-3 text-slate-600">In Moderation</th>
-                        <th className="px-6 py-3 text-slate-600">Drafts</th>
+                        <th className="px-6 py-3 text-slate-900 font-bold">Question bank (eligible)</th>
+                        <th className="px-6 py-3 text-slate-600">In AI review</th>
+                        <th className="px-6 py-3 text-slate-600">Returned to examiners</th>
+                        <th className="px-6 py-3 text-slate-600">Not yet submitted</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -689,9 +689,9 @@ export const AdminGenerationPage: React.FC = () => {
                               {counts.eligibleCount}
                             </span>
                           </td>
-                          <td className="px-6 py-4 font-medium text-slate-700">{counts.pendingReviewerCount}</td>
-                          <td className="px-6 py-4 font-medium text-slate-700">{counts.pendingModeratorCount}</td>
-                          <td className="px-6 py-4 font-medium text-slate-700">{counts.pendingExaminerCount}</td>
+                          <td className="px-6 py-4 font-medium text-slate-700">{counts.inAiReviewCount ?? 0}</td>
+                          <td className="px-6 py-4 font-medium text-slate-700">{counts.returnedToExaminerCount ?? 0}</td>
+                          <td className="px-6 py-4 font-medium text-slate-700">{counts.notYetSubmittedCount ?? 0}</td>
                         </tr>
                       ))}
                     </tbody>
