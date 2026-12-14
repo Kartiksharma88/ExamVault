@@ -602,7 +602,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <p className="text-xs text-slate-500 mt-0.5">
                     Managing subject category for <strong>{editingSubjectUser.name}</strong> ({editingSubjectUser.role}).
                     {editingSubjectUser.role === 'EXAMINER' && ' Questions authored will be strictly bound to this subject.'}
-                    {editingSubjectUser.role === 'REVIEWER' && ' Questions assigned for review will strictly match this subject.'}
                   </p>
                 </div>
 
@@ -747,13 +746,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </td>
                     <td className="px-5 py-3.5 text-slate-500">{formatDate(u.createdAt)}</td>
                     <td className="px-5 py-3.5 text-right">
-                      {(u.role === 'EXAMINER' || u.role === 'REVIEWER') && (
+                      {u.role === 'EXAMINER' && (
                         <button
                           type="button"
                           onClick={() => handleOpenSubjectModal(u)}
                           className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-red-700 bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 rounded-lg transition-colors"
                         >
-                          Assign Subjects
+                          {u.userSubjectExpertise && u.userSubjectExpertise.length > 0
+                            ? 'Edit Subjects'
+                            : 'Assign Subjects'}
                         </button>
                       )}
                     </td>
