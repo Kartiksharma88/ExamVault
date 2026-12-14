@@ -218,4 +218,40 @@ export class ExaminersController {
     );
     return { success: true, data };
   }
+
+  @Post('quarantine/propose')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Propose quarantine or unquarantine of an examiner (ADMIN 1)' })
+  async proposeQuarantine(
+    @Body() body: { examinerId: string; action: 'QUARANTINE' | 'UNQUARANTINE'; reason: string },
+    @Req() req: Request,
+  ) {
+    const data = await this.examiners.proposeQuarantine(
+      body.examinerId,
+      body.action,
+      body.reason,
+      req.userId!,
+    );
+    return { success: true, data };
+  }
+
+  @Post('quarantine/:id/approve')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Approve or reject quarantine proposal (ADMIN 2)' })
+  async approveQuarantine(
+    @Param('id') id: string,
+    @Body() body: { decision: 'APPROVE' | 'REJECT' },
+    @Req() req: Request,
+  ) {
+    const data = await this.examiners.approveQuarantine(id, body.decision, req.userId!);
+    return { success: true, data };
+  }
+
+  @Get('quarantine')
+  @Roles('ADMIN', 'AUDITOR')
+  @ApiOperation({ summary: 'List quarantine records' })
+  async listQuarantine(@Query('examinerId') examinerId?: string) {
+    const data = await this.examiners.listQuarantineRecords(examinerId);
+    return { success: true, data };
+  }
 }

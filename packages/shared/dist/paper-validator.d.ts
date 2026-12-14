@@ -5,6 +5,7 @@ export interface CandidateMetadata {
     subject_id: string;
     section_code?: string;
     topic_id?: string;
+    author_handle?: string;
     type: 'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER';
     marks: number;
     final_difficulty: number;
@@ -23,6 +24,8 @@ export interface ValidationResult {
         totalMarks: number;
         meanDifficulty: number;
         totalTimeSeconds: number;
+        maxQuestionsFromSingleAuthor?: number;
+        limitPaper?: number;
         sectionSummaries: Record<string, {
             count: number;
             totalMarks: number;
@@ -31,6 +34,8 @@ export interface ValidationResult {
                 MEDIUM: number;
                 HARD: number;
             };
+            maxQuestionsFromSingleAuthor?: number;
+            limitSection?: number;
         }>;
     };
 }

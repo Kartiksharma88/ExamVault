@@ -75,6 +75,12 @@ export const BlueprintSchema = z.object({
     profileDefault: z.string().default('GENERIC_CSV'),
     includeSolutions: z.boolean().default(false),
   }),
+  examiner_caps: z
+    .object({
+      section_percent: z.number().int().min(1).max(50).default(10),
+      paper_percent: z.number().int().min(1).max(50).default(10),
+    })
+    .optional(),
 });
 
 export type Blueprint = z.infer<typeof BlueprintSchema>;

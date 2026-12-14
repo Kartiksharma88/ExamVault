@@ -452,6 +452,16 @@ export declare const BlueprintSchema: z.ZodObject<{
         profileDefault?: string | undefined;
         includeSolutions?: boolean | undefined;
     }>;
+    examiner_caps: z.ZodOptional<z.ZodObject<{
+        section_percent: z.ZodDefault<z.ZodNumber>;
+        paper_percent: z.ZodDefault<z.ZodNumber>;
+    }, "strip", z.ZodTypeAny, {
+        section_percent: number;
+        paper_percent: number;
+    }, {
+        section_percent?: number | undefined;
+        paper_percent?: number | undefined;
+    }>>;
 }, "strip", z.ZodTypeAny, {
     name: string;
     totalMarks: number;
@@ -517,6 +527,10 @@ export declare const BlueprintSchema: z.ZodObject<{
         profileDefault: string;
         includeSolutions: boolean;
     };
+    examiner_caps?: {
+        section_percent: number;
+        paper_percent: number;
+    } | undefined;
 }, {
     name: string;
     totalMarks: number;
@@ -582,6 +596,10 @@ export declare const BlueprintSchema: z.ZodObject<{
         profileDefault?: string | undefined;
         includeSolutions?: boolean | undefined;
     };
+    examiner_caps?: {
+        section_percent?: number | undefined;
+        paper_percent?: number | undefined;
+    } | undefined;
 }>;
 export type Blueprint = z.infer<typeof BlueprintSchema>;
 export type SectionConfig = z.infer<typeof SectionSchema>;

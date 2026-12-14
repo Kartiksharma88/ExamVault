@@ -75,6 +75,12 @@ exports.BlueprintSchema = zod_1.z.object({
         profileDefault: zod_1.z.string().default('GENERIC_CSV'),
         includeSolutions: zod_1.z.boolean().default(false),
     }),
+    examiner_caps: zod_1.z
+        .object({
+        section_percent: zod_1.z.number().int().min(1).max(50).default(10),
+        paper_percent: zod_1.z.number().int().min(1).max(50).default(10),
+    })
+        .optional(),
 });
 /**
  * Validates cross-field consistency of a blueprint:

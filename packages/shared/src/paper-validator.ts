@@ -1,4 +1,5 @@
 import { Blueprint, DifficultyBinConfig } from './blueprint.schema';
+import { computePaperAuthorCaps } from './cap-readiness';
 
 export interface CandidateMetadata {
   version_id: string;
@@ -6,6 +7,7 @@ export interface CandidateMetadata {
   subject_id: string;
   section_code?: string;
   topic_id?: string;
+  author_handle?: string;
   type: 'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER';
   marks: number;
   final_difficulty: number;
@@ -25,12 +27,16 @@ export interface ValidationResult {
     totalMarks: number;
     meanDifficulty: number;
     totalTimeSeconds: number;
+    maxQuestionsFromSingleAuthor?: number;
+    limitPaper?: number;
     sectionSummaries: Record<
       string,
       {
         count: number;
         totalMarks: number;
         difficultyBins: { EASY: number; MEDIUM: number; HARD: number };
+        maxQuestionsFromSingleAuthor?: number;
+        limitSection?: number;
       }
     >;
   };
@@ -262,6 +268,66 @@ export function validatePaper(
     }
   }
 
+  // 10. Paper-level and section-level author-handle caps (Section 4d)
+  let maxQuestionsFromSingleAuthor = 0;
+  let limitPaper: number | undefined;
+  const caps = blueprint.examiner_caps;
+  if (caps) {
+    const paperCaps = computePaperAuthorCaps({
+      sectionPercent: caps.section_percent,
+      sectionQuestionCount: blueprint.sections[0]?.count || blueprint.totalQuestions,
+      paperPercent: caps.paper_percent,
+      totalQuestions: blueprint.totalQuestions,
+    });
+    limitPaper = paperCaps.limitPaper;
+
+    const paperAuthorCounts = new Map<string, number>();
+    for (const c of selected) {
+      if (c.author_handle) {
+        const cnt = (paperAuthorCounts.get(c.author_handle) || 0) + 1;
+        paperAuthorCounts.set(c.author_handle, cnt);
+        if (cnt > maxQuestionsFromSingleAuthor) maxQuestionsFromSingleAuthor = cnt;
+      }
+    }
+    for (const [handle, cnt] of paperAuthorCounts.entries()) {
+      if (cnt > limitPaper) {
+        errors.push(
+          `Paper-level author cap exceeded for handle ${handle}: ${cnt} > ${limitPaper}`,
+        );
+      }
+    }
+
+    for (const sec of blueprint.sections) {
+      const secCaps = computePaperAuthorCaps({
+        sectionPercent: caps.section_percent,
+        sectionQuestionCount: sec.count,
+        paperPercent: caps.paper_percent,
+        totalQuestions: blueprint.totalQuestions,
+      });
+      const secSelected = selected.filter((c) => c.subject_id === sec.subjectId);
+      const secAuthorCounts = new Map<string, number>();
+      let secMax = 0;
+      for (const c of secSelected) {
+        if (c.author_handle) {
+          const cnt = (secAuthorCounts.get(c.author_handle) || 0) + 1;
+          secAuthorCounts.set(c.author_handle, cnt);
+          if (cnt > secMax) secMax = cnt;
+        }
+      }
+      if (sectionSummaries[sec.code]) {
+        (sectionSummaries[sec.code] as any).maxQuestionsFromSingleAuthor = secMax;
+        (sectionSummaries[sec.code] as any).limitSection = secCaps.limitSection;
+      }
+      for (const [handle, cnt] of secAuthorCounts.entries()) {
+        if (cnt > secCaps.limitSection) {
+          errors.push(
+            `Section ${sec.code} author cap exceeded for handle ${handle}: ${cnt} > ${secCaps.limitSection}`,
+          );
+        }
+      }
+    }
+  }
+
   return {
     valid: errors.length === 0,
     errors,
@@ -270,6 +336,7 @@ export function validatePaper(
       totalMarks: sumMarks,
       meanDifficulty,
       totalTimeSeconds,
+      ...(caps ? { maxQuestionsFromSingleAuthor, limitPaper } : {}),
       sectionSummaries,
     },
   };

@@ -214,6 +214,38 @@ class PaperSelector:
             if len(indices) > 1:
                 model.Add(sum(x[i] for i in indices) <= 1)
 
+        # 7b. Author-handle caps (Section 4d)
+        caps_cfg = self.blueprint.get('examiner_caps')
+        if caps_cfg and 'AUTHOR_DIVERSITY' not in relaxed:
+            sec_pct = int(caps_cfg.get('section_percent', 10))
+            paper_pct = int(caps_cfg.get('paper_percent', 10))
+            limit_paper = max(1, (paper_pct * total_questions) // 100)
+
+            paper_by_author: Dict[str, List[int]] = {}
+            for i, c in enumerate(self.candidates):
+                ah = c.get('author_handle')
+                if ah:
+                    paper_by_author.setdefault(ah, []).append(i)
+            for indices in paper_by_author.values():
+                if len(indices) > limit_paper:
+                    model.Add(sum(x[i] for i in indices) <= limit_paper)
+
+            for sec in self.blueprint['sections']:
+                sec_count = sec['count']
+                limit_section = max(1, (sec_pct * sec_count) // 100)
+                sec_indices = [
+                    i for i, c in enumerate(self.candidates)
+                    if c.get('subject_id') == sec.get('subjectId') or c.get('section_code') == sec.get('code')
+                ]
+                sec_by_author: Dict[str, List[int]] = {}
+                for i in sec_indices:
+                    ah = self.candidates[i].get('author_handle')
+                    if ah:
+                        sec_by_author.setdefault(ah, []).append(i)
+                for indices in sec_by_author.values():
+                    if len(indices) > limit_section:
+                        model.Add(sum(x[i] for i in indices) <= limit_section)
+
         # 8. Lexicographic Objective Function
         # Term 1: Deviation from target mean difficulty
         target_sum = int(round(target_mean * total_questions))
@@ -284,6 +316,7 @@ class PaperSelector:
             'TIME_BOUNDS',
             'EXCLUSION_GROUPS',
             'OVERLAP',
+            'AUTHOR_DIVERSITY',
         ]
         binding_groups = []
         for g in groups:
@@ -291,9 +324,33 @@ class PaperSelector:
             if status in ('OPTIMAL', 'FEASIBLE'):
                 binding_groups.append(g)
 
+        author_diversity_notes = []
+        caps_cfg = self.blueprint.get('examiner_caps')
+        if caps_cfg:
+            sec_pct = int(caps_cfg.get('section_percent', 10))
+            for sec in self.blueprint['sections']:
+                sec_count = sec['count']
+                limit_section = max(1, (sec_pct * sec_count) // 100)
+                distinct_authors = len({
+                    c.get('author_handle')
+                    for c in self.candidates
+                    if (c.get('subject_id') == sec.get('subjectId') or c.get('section_code') == sec.get('code'))
+                    and c.get('author_handle')
+                })
+                if distinct_authors * limit_section < sec_count:
+                    author_diversity_notes.append({
+                        'section_code': sec.get('code'),
+                        'distinct_authors': distinct_authors,
+                        'limit_section': limit_section,
+                        'section_count': sec_count,
+                    })
+                    if 'AUTHOR_DIVERSITY' not in binding_groups:
+                        binding_groups.append('AUTHOR_DIVERSITY')
+
         return {
             'status': 'INFEASIBLE',
             'binding_constraint_groups': binding_groups,
+            'author_diversity_check': author_diversity_notes,
             'diagnostic_runs': len(groups),
             'message': f"Infeasible blueprint. Relaxing {binding_groups} resolves the conflict." if binding_groups else "Infeasible: fundamental count or mark shortage in eligible pool."
         }

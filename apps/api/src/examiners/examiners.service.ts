@@ -901,4 +901,98 @@ export class ExaminersService {
     }
     return assignment;
   }
+
+  // ── Quarantine (Section 9, Two-Admin Default) ─────────────────────
+
+  async proposeQuarantine(
+    examinerId: string,
+    action: 'QUARANTINE' | 'UNQUARANTINE',
+    reason: string,
+    proposerId: string,
+  ) {
+    if (!reason || reason.trim().length < 3) {
+      throw new BadRequestException('A mandatory reason is required');
+    }
+    const profile = await this.prisma.examinerProfile.findUnique({
+      where: { userId: examinerId },
+    });
+    if (!profile) throw new NotFoundException('Examiner profile not found');
+
+    const sealedPaperCount = await this.prisma.paper.count({
+      where: { status: 'SEALED' },
+    });
+
+    return this.prisma.quarantineRecord.create({
+      data: {
+        examinerId,
+        action,
+        reason: reason.trim(),
+        proposedById: proposerId,
+        status: 'PENDING',
+        sealedPaperCount,
+      },
+    });
+  }
+
+  async approveQuarantine(
+    recordId: string,
+    decision: 'APPROVE' | 'REJECT',
+    approverId: string,
+  ) {
+    const rec = await this.prisma.quarantineRecord.findUnique({ where: { id: recordId } });
+    if (!rec) throw new NotFoundException('Quarantine record not found');
+    if (rec.status !== 'PENDING') {
+      throw new BadRequestException(`Quarantine record is already ${rec.status}`);
+    }
+    if (rec.proposedById === approverId) {
+      throw new ForbiddenException(
+        'Two-admin rule: a different ADMIN must approve quarantine actions',
+      );
+    }
+
+    if (decision === 'REJECT') {
+      return this.prisma.quarantineRecord.update({
+        where: { id: recordId },
+        data: { status: 'REJECTED', approvedById: approverId, appliedAt: new Date() },
+      });
+    }
+
+    const quarantined = rec.action === 'QUARANTINE';
+    const now = new Date();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.examinerProfile.update({
+        where: { userId: rec.examinerId },
+        data: {
+          quarantined,
+          quarantinedAt: quarantined ? now : null,
+          quarantinedReason: quarantined ? rec.reason : null,
+        },
+      });
+      return tx.quarantineRecord.update({
+        where: { id: recordId },
+        data: { status: 'APPLIED', approvedById: approverId, appliedAt: now },
+      });
+    });
+
+    await this.audit.log({
+      actorId: approverId,
+      action: quarantined ? 'QUARANTINE_APPLIED' : 'QUARANTINE_REVERSED',
+      targetType: 'examiner_profile',
+      targetId: rec.examinerId,
+      metadata: {
+        reason: rec.reason,
+        sealedPaperCount: rec.sealedPaperCount,
+        proposerId: rec.proposedById,
+      },
+    });
+
+    return updated;
+  }
+
+  async listQuarantineRecords(examinerId?: string) {
+    return this.prisma.quarantineRecord.findMany({
+      where: examinerId ? { examinerId } : undefined,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }

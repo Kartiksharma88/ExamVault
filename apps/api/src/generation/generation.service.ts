@@ -23,6 +23,8 @@ import {
   validatePaper,
   CandidateMetadata,
   generateCsvString,
+  computeCapMetrics,
+  computeSectionReadiness,
   PaperCsvRow,
   AnswerKeyCsvRow,
   splitKeyShamir,
@@ -657,6 +659,7 @@ export class GenerationService {
         version_id,
         question_id,
         human_id,
+        author_id,
         subject_id,
         topic_id,
         type,
@@ -668,6 +671,59 @@ export class GenerationService {
       WHERE subject_id IN (${blueprint.sections.map((s: any) => `'${s.subjectId}'`).join(',')})
       ORDER BY version_id ASC
     `);
+
+    // 1b. Readiness Gate (Section 4c & 9): check pool size, min examiners, and actual share cap per section
+    const policy = await this.prisma.approvalPolicy.findFirst({
+      where: {
+        isActive: true,
+        OR: [{ examId: request.examId, subjectId: null }, { examId: null, subjectId: null }],
+      },
+      orderBy: { version: 'desc' },
+    });
+    const capPercent = (policy as any)?.examinerShareCapPercent ?? 10;
+    const multiplier = (policy as any)?.bankMultiplier ?? 10;
+    const failedSections: string[] = [];
+
+    for (const sec of blueprint.sections) {
+      const secRows = eligibleRows.filter((r) => r.subject_id === sec.subjectId);
+      const countsByAuthor = new Map<string, number>();
+      for (const r of secRows) {
+        if (r.author_id) {
+          countsByAuthor.set(r.author_id, (countsByAuthor.get(r.author_id) || 0) + 1);
+        }
+      }
+      const capMetrics = computeCapMetrics({
+        examinerShareCapPercent: capPercent,
+        bankMultiplier: multiplier,
+        paperQuestionCount: sec.count,
+        activeLineagesCount: secRows.length,
+      });
+      const readiness = computeSectionReadiness({
+        sectionName: sec.name,
+        eligibleCount: secRows.length,
+        targetBankSize: capMetrics.targetBankSize,
+        distinctExaminers: countsByAuthor.size,
+        minExaminers: capMetrics.minExaminers,
+        examinerCounts: Array.from(countsByAuthor.values()),
+        capPercent,
+      });
+      if (readiness.gate === 'FAIL') {
+        failedSections.push(`${sec.name}: ${readiness.failedConditions.join('; ')}`);
+      }
+    }
+
+    if (failedSections.length > 0) {
+      await this.audit.log({
+        actorId: adminId,
+        action: 'READINESS_FAILED',
+        targetType: 'paper',
+        targetId: paper.id,
+        metadata: { examId: request.examId, failedCount: failedSections.length },
+      });
+      throw new BadRequestException(
+        `Section readiness gate failed: ${failedSections.join(' | ')}`,
+      );
+    }
 
     // Fetch exclusion groups for eligible versions
     const exclusionRows = await this.prisma.questionExclusionGroup.findMany({
@@ -681,11 +737,19 @@ export class GenerationService {
     }
 
     const reservationKey = this.keyProvider.getReservationKey();
+    const perExamAuthorSecret = crypto
+      .createHmac('sha256', reservationKey)
+      .update(`author-handle:${request.examId}`)
+      .digest();
+
     const candidates: CandidateMetadata[] = eligibleRows.map((r) => ({
       version_id: r.version_id,
       question_id: r.question_id,
       subject_id: r.subject_id,
       topic_id: r.topic_id,
+      author_handle: r.author_id
+        ? crypto.createHmac('sha256', perExamAuthorSecret).update(String(r.author_id)).digest('hex')
+        : undefined,
       type: r.type,
       marks: Number(r.marks),
       final_difficulty: Number(r.final_difficulty),
