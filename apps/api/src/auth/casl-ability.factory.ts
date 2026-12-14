@@ -95,8 +95,6 @@ export class CaslAbilityFactory {
         break;
 
       case Role.EXAMINER:
-      case Role.REVIEWER:
-      case Role.MODERATOR:
         // Content roles have zero access to Step 4/5 paper generation or release
         cannot('manage', 'Blueprint');
         cannot('manage', 'GenerationRequest');
@@ -106,6 +104,11 @@ export class CaslAbilityFactory {
         cannot('download', 'ReleasedPaperFiles');
         cannot('read', 'SealedManifest');
         cannot('read', 'RevealedSeed');
+        break;
+
+      default:
+        // Legacy or unrecognized roles (e.g. retired REVIEWER/MODERATOR) receive zero permissions
+        cannot('manage', 'all');
         break;
     }
 

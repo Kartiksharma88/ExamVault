@@ -82,7 +82,7 @@ export class QuestionsController {
   }
 
   @Get()
-  @Roles('EXAMINER', 'REVIEWER', 'MODERATOR', 'ADMIN', 'AUDITOR')
+  @Roles('EXAMINER', 'ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List questions — metadata only, filtered by role' })
   @ApiQuery({ name: 'subjectId', required: false })
   @ApiQuery({ name: 'status', required: false })
@@ -112,7 +112,7 @@ export class QuestionsController {
   }
 
   @Get(':id/content')
-  @Roles('EXAMINER', 'REVIEWER', 'MODERATOR')
+  @Roles('EXAMINER')
   @ApiOperation({ summary: 'Get decrypted question content — ADMIN and AUDITOR get 403' })
   @ApiQuery({ name: 'version', required: false, type: Number })
   async getContent(
@@ -130,7 +130,7 @@ export class QuestionsController {
   }
 
   @Get(':id/versions')
-  @Roles('EXAMINER', 'REVIEWER', 'MODERATOR')
+  @Roles('EXAMINER')
   @ApiOperation({ summary: 'Get version history for a question' })
   async getVersionHistory(
     @Param('id') id: string,

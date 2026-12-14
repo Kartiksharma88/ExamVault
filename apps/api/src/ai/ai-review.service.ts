@@ -105,11 +105,7 @@ export class AiReviewService {
 
     const providerId =
       options?.overrideProviderId ||
-      policy.aiProviderId ||
       (await this.governance.resolveDefaultProviderId(version.authorId));
-    if (!providerId) {
-      throw new BadRequestException('NO_AI_PROVIDER: Policy has no aiProviderId configured');
-    }
 
     const runtimeConfig: GatewayProviderConfig = await this.governance.toRuntimeConfig(
       providerId,
@@ -403,47 +399,12 @@ export class AiReviewService {
    * Server-side enforcement of reviewer_sees_ai_report (AFTER_BLIND_ANSWER | HIDDEN).
    * Reviewer can ONLY see the AI report after saving their own blind answer, difficulty rating, and time estimate.
    */
-  async getDecryptedReportForReviewer(versionId: string, reviewerId: string) {
-    const version = await this.prisma.questionVersion.findUnique({
-      where: { id: versionId },
-      include: { question: { include: { subject: true } } },
-    });
-    if (!version) throw new NotFoundException('Question version not found');
-
-    const policy = await this.policies.getActivePolicy(
-      version.question.subjectId,
-      version.question.subject.examId,
-      version.question.type,
-    );
-
-    if (policy?.reviewerSeesAiReport === 'HIDDEN') {
-      throw new ForbiddenException('AI report is HIDDEN by exam policy');
-    }
-
-    // Must have an active review record with saved blind answer, difficulty, and time
-    const review = await this.prisma.review.findFirst({
-      where: {
-        questionVersionId: versionId,
-        reviewerId,
-      },
-    });
-
-    if (
-      !review ||
-      !review.encryptedBlindAnswer ||
-      review.difficultyRating === null ||
-      review.timeTakenSeconds === null
-    ) {
-      throw new ForbiddenException(
-        'BLIND_ANSWER_REQUIRED: You must save your blind answer, difficulty rating, and time estimate before viewing the AI report.',
-      );
-    }
-
-    return this.decryptReport(versionId);
+  async getDecryptedReportForReviewer(_versionId: string, _reviewerId: string) {
+    throw new ForbiddenException('Reviewer role has been removed');
   }
 
-  async getDecryptedReportForModerator(versionId: string) {
-    return this.decryptReport(versionId);
+  async getDecryptedReportForModerator(_versionId: string) {
+    throw new ForbiddenException('Moderator role has been removed');
   }
 
   /**

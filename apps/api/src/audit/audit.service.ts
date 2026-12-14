@@ -464,8 +464,8 @@ export class AuditService implements OnModuleInit {
       orderBy: { version: 'desc' },
     });
 
-    const requiredReviewers = policy?.requiredReviewers ?? 2;
-    const requireModerator = policy?.requireModerator ?? true;
+    const requiredReviewers = 2;
+    const requireModerator = true;
 
     const verifiedRecords = [];
     let validReviewerApprovals = 0;

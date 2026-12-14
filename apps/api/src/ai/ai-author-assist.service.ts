@@ -67,26 +67,9 @@ export class AiAuthorAssistService {
     let baseUrl: string | undefined;
     let modelId: string | undefined;
     let apiKey: string | undefined;
-    let providerType: 'LOCAL' | 'HOSTED' = 'HOSTED';
+    let providerType: 'LOCAL' = 'LOCAL';
 
-    const dbProvider = await this.prisma.aiProviderConfig
-      .findFirst({
-        where: { isEnabled: true, providerType: { in: ['LOCAL', 'HOSTED'] } },
-        orderBy: [{ providerType: 'desc' }, { createdAt: 'desc' }],
-      })
-      .catch(() => null);
-
-    if (dbProvider) {
-      try {
-        const cfg = await this.governance.toRuntimeConfig(dbProvider.id);
-        baseUrl = cfg.baseUrl;
-        modelId = cfg.modelId;
-        providerType = dbProvider.providerType === 'LOCAL' ? 'LOCAL' : 'HOSTED';
-        apiKey = cfg.apiKeyRef ? process.env[cfg.apiKeyRef] : undefined;
-      } catch {
-        return null;
-      }
-    } else if (
+    if (
       (process.env.AI_LOCAL_ENABLED || 'true').toLowerCase() !== 'false' &&
       process.env.AI_LOCAL_BASE_URL &&
       process.env.AI_LOCAL_MODEL_ID
@@ -94,22 +77,11 @@ export class AiAuthorAssistService {
       baseUrl = process.env.AI_LOCAL_BASE_URL;
       modelId = process.env.AI_LOCAL_MODEL_ID;
       providerType = 'LOCAL';
-    } else if (
-      process.env.AI_ENV_PROVIDER_ENABLED === 'true' &&
-      process.env.AI_HOSTED_BASE_URL &&
-      process.env.AI_HOSTED_MODEL_ID &&
-      process.env.AI_HOSTED_API_KEY &&
-      process.env.AI_HOSTED_API_KEY !== 'replace-with-your-provider-api-key'
-    ) {
-      baseUrl = process.env.AI_HOSTED_BASE_URL;
-      modelId = process.env.AI_HOSTED_MODEL_ID;
-      apiKey = process.env.AI_HOSTED_API_KEY;
-      providerType = 'HOSTED';
     }
 
     if (!baseUrl || !modelId) return null;
 
-    // Respect AI_HOSTED_ALLOWLIST for external hosts; allow private/Docker hosts for LOCAL
+    // Allow private/Docker hosts for LOCAL only
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(baseUrl);
@@ -122,20 +94,9 @@ export class AiAuthorAssistService {
       hostname === '127.0.0.1' ||
       hostname === '::1' ||
       hostname === 'host.docker.internal' ||
-      (providerType === 'LOCAL' && /^[a-z0-9-]+$/i.test(hostname) && !hostname.includes('.'));
+      (/^[a-z0-9-]+$/i.test(hostname) && !hostname.includes('.'));
     if (!isLocalHost) {
-      if (providerType === 'LOCAL') return null;
-      const allowlist = (process.env.AI_HOSTED_ALLOWLIST || '')
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
-      if (
-        allowlist.length === 0 ||
-        (!allowlist.includes(hostname) && !allowlist.includes(parsedUrl.host.toLowerCase()))
-      ) {
-        return null;
-      }
-      if (!apiKey) return null;
+      return null;
     }
 
     const cleanBase = baseUrl.replace(/\/+$/, '');

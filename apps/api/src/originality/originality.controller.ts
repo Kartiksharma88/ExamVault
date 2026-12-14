@@ -11,7 +11,6 @@ import { Request } from 'express';
 import { Roles } from '../auth/auth.guard';
 import { OriginalityService } from './originality.service';
 import {
-  DuplicateDispositionSchema,
   DraftCheckRequestSchema,
   SubmitJustificationSchema,
 } from '@examvault/shared';
@@ -22,7 +21,7 @@ export class OriginalityController {
   constructor(private originalityService: OriginalityService) {}
 
   @Get('health')
-  @Roles('ADMIN', 'MODERATOR', 'AUDITOR', 'REVIEWER', 'EXAMINER')
+  @Roles('ADMIN', 'AUDITOR', 'EXAMINER')
   @ApiOperation({ summary: 'Get originality service status and metrics' })
   async getHealth() {
     const health = await this.originalityService.checkHealth();
@@ -30,7 +29,7 @@ export class OriginalityController {
   }
 
   @Get('reports/:versionId')
-  @Roles('ADMIN', 'MODERATOR', 'EXAMINER', 'REVIEWER', 'AUDITOR')
+  @Roles('ADMIN', 'EXAMINER', 'AUDITOR')
   @ApiOperation({ summary: 'Get originality report with role-based masking' })
   async getReport(@Param('versionId') versionId: string, @Req() req: Request) {
     const report = await this.originalityService.getReport(
@@ -39,23 +38,6 @@ export class OriginalityController {
       req.userId!,
     );
     return { success: true, data: report };
-  }
-
-  @Post('disposition/:versionId')
-  @Roles('MODERATOR')
-  @ApiOperation({ summary: 'Moderator disposition of a duplicate flag' })
-  async dispositionDuplicate(
-    @Param('versionId') versionId: string,
-    @Body() body: any,
-    @Req() req: Request,
-  ) {
-    const parsed = DuplicateDispositionSchema.parse(body);
-    const result = await this.originalityService.dispositionDuplicate(
-      versionId,
-      parsed,
-      req.userId!,
-    );
-    return { success: true, data: result };
   }
 
   @Post('check-draft')
@@ -97,7 +79,7 @@ export class OriginalityController {
   }
 
   @Post('screen/:versionId')
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Manually trigger question screening' })
   async triggerScreen(@Param('versionId') versionId: string) {
     const result = await this.originalityService.screenQuestion(versionId);

@@ -531,149 +531,6 @@ export class QuestionsService {
       throw new NotFoundException(`Version ${targetVersion} not found`);
     }
 
-    // REVIEWER: Can only read question versions currently assigned to them
-    let isReviewerInSolvePhase = false;
-    if (userRole === 'REVIEWER') {
-      if (question.authorId === userId) {
-        throw new ForbiddenException('Reviewers cannot review their own questions');
-      }
-
-      const assignment = await this.prisma.reviewAssignment.findFirst({
-        where: {
-          questionVersionId: version.id,
-          reviewerId: userId,
-          status: { in: ['PENDING', 'SOLVED', 'COMPLETED'] },
-        },
-        include: { review: true },
-      });
-
-      if (!assignment) {
-        await this.audit.log({
-          actorId: userId,
-          action: 'ACCESS_DENIED',
-          targetType: 'question_version',
-          targetId: version.id,
-          metadata: { reason: 'not_assigned_to_reviewer' },
-        });
-        throw new ForbiddenException('Reviewers can only read question versions currently assigned to them');
-      }
-
-      // Check if in blind solve phase
-      if (!assignment.review || assignment.review.phase === 'SOLVE') {
-        isReviewerInSolvePhase = true;
-      }
-    }
-
-    // MODERATOR: Can only read versions strictly within their queue
-    if (userRole === 'MODERATOR') {
-      // 1. Separation of duties: Cannot read or moderate their own authored question
-      if (question.authorId === userId) {
-        await this.audit.log({
-          actorId: userId,
-          action: 'ACCESS_DENIED',
-          targetType: 'question',
-          targetId: questionId,
-          metadata: { reason: 'moderator_is_author', role: 'MODERATOR' },
-        });
-        throw new ForbiddenException('Moderators cannot read or moderate questions they authored');
-      }
-
-      // Cannot act as both reviewer and moderator on same version
-      const wasReviewer = await this.prisma.reviewAssignment.findFirst({
-        where: {
-          questionVersionId: version.id,
-          reviewerId: userId,
-        },
-      });
-      if (wasReviewer) {
-        await this.audit.log({
-          actorId: userId,
-          action: 'ACCESS_DENIED',
-          targetType: 'question_version',
-          targetId: version.id,
-          metadata: { reason: 'moderator_was_reviewer', role: 'MODERATOR' },
-        });
-        throw new ForbiddenException('Separation of duties: You were assigned as reviewer on this version');
-      }
-
-      // 2. Strict queue barrier:
-      // Queue = flagged duplicates (DUPLICATE_FLAGGED), versions awaiting final approval (MODERATION),
-      // or questions with an active unresolved blind-solve disagreement.
-      const hasUnresolvedDisagreement = await this.prisma.review.findFirst({
-        where: {
-          questionVersionId: version.id,
-          disagreementFlag: true,
-          disagreementResolved: false,
-        },
-      });
-
-      const inQueue =
-        version.status === 'DUPLICATE_FLAGGED' ||
-        version.status === 'MODERATION' ||
-        !!hasUnresolvedDisagreement ||
-        (version.difficultyConflictFlag && !version.difficultyConflictResolved);
-
-      if (!inQueue) {
-        await this.audit.log({
-          actorId: userId,
-          action: 'ACCESS_DENIED',
-          targetType: 'question_version',
-          targetId: version.id,
-          metadata: {
-            reason: 'out_of_queue_access',
-            status: version.status,
-            role: 'MODERATOR',
-            severity: 'HIGH',
-          },
-        });
-        throw new ForbiddenException(
-          'Access Denied: Moderators can only access questions that reach their active queue (flagged duplicates, unresolved disagreements, or awaiting final approval).',
-        );
-      }
-
-      // 3. Rate-limit content reads per moderator (configurable per hour and day)
-      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const hourlyLimit = parseInt(process.env.MODERATOR_HOURLY_READ_LIMIT || '50', 10);
-      const dailyLimit = parseInt(process.env.MODERATOR_DAILY_READ_LIMIT || '200', 10);
-
-      const [hourlyReads, dailyReads] = await Promise.all([
-        this.prisma.auditEvent.count({
-          where: {
-            actorId: userId,
-            action: 'QUESTION_CONTENT_READ',
-            timestamp: { gte: oneHourAgo },
-          },
-        }),
-        this.prisma.auditEvent.count({
-          where: {
-            actorId: userId,
-            action: 'QUESTION_CONTENT_READ',
-            timestamp: { gte: oneDayAgo },
-          },
-        }),
-      ]);
-
-      if (hourlyReads >= hourlyLimit || dailyReads >= dailyLimit) {
-        await this.audit.log({
-          actorId: userId,
-          action: 'MODERATOR_READ_LIMIT_EXCEEDED',
-          targetType: 'moderator_limit',
-          targetId: userId,
-          metadata: {
-            hourlyReads,
-            hourlyLimit,
-            dailyReads,
-            dailyLimit,
-            severity: 'HIGH',
-          },
-        });
-        throw new ForbiddenException(
-          `Moderator content read limit exceeded (${hourlyReads >= hourlyLimit ? 'Hourly' : 'Daily'} limit). High-severity security alert logged.`,
-        );
-      }
-    }
-
     const associatedData = `${questionId}:${targetVersion}`;
 
     // Decrypt content
@@ -691,26 +548,18 @@ export class QuestionsService {
     const content = JSON.parse(contentJson);
     delete content._commitmentSalt;
 
-    let answerKey: any = null;
-
-    // BLIND SOLVE BARRIER:
-    // If reviewer is in SOLVE phase, withhold answerKey and solution!
-    if (isReviewerInSolvePhase) {
-      delete content.solution;
-    } else {
-      // Decrypt answer key
-      const answerJson = await this.crypto.decrypt(
-        {
-          ciphertext: version.encryptedAnswer,
-          nonce: version.answerNonce,
-          tag: version.answerTag,
-          wrappedKey: version.encryptedAnswerKey,
-          keyId: version.keyId,
-        },
-        associatedData,
-      );
-      answerKey = JSON.parse(answerJson);
-    }
+    // Decrypt answer key
+    const answerJson = await this.crypto.decrypt(
+      {
+        ciphertext: version.encryptedAnswer,
+        nonce: version.answerNonce,
+        tag: version.answerTag,
+        wrappedKey: version.encryptedAnswerKey,
+        keyId: version.keyId,
+      },
+      associatedData,
+    );
+    const answerKey = JSON.parse(answerJson);
 
     // Log content access
     await this.audit.log({
@@ -755,9 +604,6 @@ export class QuestionsService {
         versions: {
           orderBy: { versionNo: 'desc' },
           include: {
-            reviews: {
-              where: { phase: 'SUBMITTED' },
-            },
             approvals: true,
           },
         },
@@ -768,62 +614,17 @@ export class QuestionsService {
       throw new ForbiddenException('You can only view feedback for your own questions');
     }
 
-    const feedbackList = [];
-    const reviewerLabels = ['Reviewer A', 'Reviewer B', 'Reviewer C', 'Reviewer D'];
+    const feedbackList: any[] = [];
 
     for (const v of question.versions) {
-      let labelIdx = 0;
-      const anonMap: Record<string, string> = {};
-
-      for (const rev of v.reviews) {
-        if (!anonMap[rev.reviewerId]) {
-          anonMap[rev.reviewerId] = reviewerLabels[labelIdx++ % reviewerLabels.length];
-        }
-        const anonRole = anonMap[rev.reviewerId];
-
-        let commentsText = '';
-        if (
-          rev.encryptedComments &&
-          rev.commentsNonce &&
-          rev.commentsTag &&
-          rev.encryptedCommentsKey &&
-          rev.keyId
-        ) {
-          try {
-            commentsText = await this.crypto.decrypt(
-              {
-                ciphertext: rev.encryptedComments,
-                nonce: rev.commentsNonce,
-                tag: rev.commentsTag,
-                wrappedKey: rev.encryptedCommentsKey,
-                keyId: rev.keyId,
-              },
-              `${rev.id}:${questionId}:${v.versionNo}`,
-            );
-          } catch {
-            commentsText = '[Unable to decrypt review comment]';
-          }
-        }
-
-        feedbackList.push({
-          versionNo: v.versionNo,
-          role: anonRole,
-          decision: rev.decision,
-          checklist: rev.checklist,
-          comments: commentsText,
-          submittedAt: rev.submittedAt,
-        });
-      }
-
-      // Add moderator approval/rejection feedback
       for (const app of v.approvals) {
-        if (app.role === 'MODERATOR') {
+        if (app.role === 'MODERATOR' || app.approvalPath === 'LEGACY_HUMAN') {
           feedbackList.push({
             versionNo: v.versionNo,
-            role: 'Moderator',
+            role: app.role,
             decision: app.decision,
             checklist: null,
-            comments: `Moderator decision: ${app.decision}`,
+            comments: `Legacy decision: ${app.decision}`,
             submittedAt: app.timestamp,
           });
         }

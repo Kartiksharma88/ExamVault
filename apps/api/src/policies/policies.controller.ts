@@ -18,7 +18,7 @@ export class PoliciesController {
   constructor(private policiesService: PoliciesService) {}
 
   @Get()
-  @Roles('ADMIN', 'MODERATOR', 'AUDITOR')
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List all approval policies (ADMIN/MODERATOR/AUDITOR)' })
   async listPolicies() {
     const policies = await this.policiesService.listPolicies();
@@ -26,7 +26,7 @@ export class PoliciesController {
   }
 
   @Get('active')
-  @Roles('ADMIN', 'MODERATOR', 'REVIEWER', 'EXAMINER', 'AUDITOR')
+  @Roles('ADMIN', 'EXAMINER', 'AUDITOR')
   @ApiOperation({ summary: 'Get active policy for a subject or scope' })
   @ApiQuery({ name: 'subjectId', required: false })
   @ApiQuery({ name: 'examId', required: false })

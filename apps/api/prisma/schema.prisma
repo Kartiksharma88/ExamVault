@@ -46,13 +46,9 @@ model User {
   auditEvents          AuditEvent[]
   userSubjectExpertise UserSubjectExpertise[]
   signingKey           UserSigningKey?
-  conflictDeclarations ConflictDeclaration[]
   proposedPolicies     ApprovalPolicy[]        @relation("ProposedPolicies")
   approvedPolicies     ApprovalPolicy[]        @relation("ApprovedPolicies")
-  reviewAssignments    ReviewAssignment[]
-  reviews              Review[]
   approvals            Approval[]
-  duplicateDispositions DuplicateDisposition[]
   corpusSources        CorpusSource[]
   notifications        Notification[]
   retiredVersions      QuestionVersion[]       @relation("RetiredBy")
@@ -113,26 +109,6 @@ model UserSigningKey {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_signing_keys")
-}
-
-model ConflictDeclaration {
-  id                   String   @id @default(uuid()) @db.Uuid
-  userId               String   @map("user_id") @db.Uuid
-  conflictType         String   @map("conflict_type") @db.VarChar(64)
-  encryptedDescription Bytes    @map("encrypted_description")
-  descriptionNonce     Bytes    @map("description_nonce")
-  descriptionTag       Bytes    @map("description_tag")
-  wrappedKey           Bytes    @map("wrapped_key")
-  keyId                String   @map("key_id") @db.VarChar(64)
-  conflictHash         String   @map("conflict_hash") @db.VarChar(64)
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([conflictHash])
-  @@map("conflict_declarations")
 }
 
 // ── Syllabus ───────────────────────────────────────────────────────
@@ -324,19 +300,12 @@ model QuestionVersion {
   aiAutonomousApproved       Boolean            @default(false) @map("ai_autonomous_approved")
   aiReviewStatus             String?            @map("ai_review_status") @db.VarChar(32)
 
-  // Difficulty Derivation & Conflict Resolution
+  // Difficulty Derivation
   finalDifficulty            Float?             @map("final_difficulty")
   finalTimeSeconds           Int?               @map("final_time_seconds")
   difficultySource           String?            @default("EXPERT_RATING") @map("difficulty_source") @db.VarChar(32)
   difficultyDerivationMethod String?            @map("difficulty_derivation_method") @db.VarChar(64)
   difficultySetById          String?            @map("difficulty_set_by_id") @db.Uuid
-  difficultyConflictFlag     Boolean            @default(false) @map("difficulty_conflict_flag")
-  difficultyConflictResolved Boolean            @default(false) @map("difficulty_conflict_resolved")
-  difficultyResolutionNote   String?            @map("difficulty_resolution_note") @db.Text
-  encryptedDiffJustification Bytes?             @map("encrypted_diff_justification")
-  diffJustificationNonce     Bytes?             @map("diff_justification_nonce")
-  diffJustificationTag       Bytes?             @map("diff_justification_tag")
-  diffJustificationKey       Bytes?             @map("diff_justification_key")
 
   createdAt           DateTime           @default(now()) @map("created_at")
 
@@ -346,11 +315,7 @@ model QuestionVersion {
   childVersions        QuestionVersion[]     @relation("VersionHierarchy")
   retiredBy            User?                 @relation("RetiredBy", fields: [retiredById], references: [id])
   originalityReport    OriginalityReport?
-  duplicateDisposition DuplicateDisposition?
   examinerJustification ExaminerJustification?
-  reviewRounds         ReviewRound[]
-  reviews              Review[]
-  reviewAssignments    ReviewAssignment[]
   approvals            Approval[]
   exclusionGroups      QuestionExclusionGroup[]
 
@@ -369,11 +334,6 @@ model ApprovalPolicy {
   subjectId                  String?           @map("subject_id") @db.Uuid
   questionType               QuestionTypeEnum? @map("question_type")
   version                    Int               @default(1)
-  requiredReviewers          Int               @default(2) @map("required_reviewers")
-  requireBlindSolve          Boolean           @default(true) @map("require_blind_solve")
-  requireModerator           Boolean           @default(true) @map("require_moderator")
-  requireLanguageReview      Boolean           @default(true) @map("require_language_review")
-  maxReviewDays              Int               @default(7) @map("max_review_days")
   difficultyTolerance        Float             @default(20) @map("difficulty_tolerance")
   exactMatchThreshold           Float    @default(1.0) @map("exact_match_threshold")
   highSimilarityThreshold       Float    @default(0.85) @map("high_similarity_threshold")
@@ -384,24 +344,18 @@ model ApprovalPolicy {
   treatNumberChangedAsDuplicate Boolean  @default(true) @map("treat_number_changed_as_duplicate")
   spotCheckRate                 Float    @default(10) @map("spot_check_rate")
   // AI Add-On policy fields
-  aiReviewMode                   String   @default("HUMAN_ONLY") @map("ai_review_mode") @db.VarChar(32)
-  aiProviderId                   String?  @map("ai_provider_id") @db.Uuid
+  aiReviewMode                   String   @default("AI_INTAKE") @map("ai_review_mode") @db.VarChar(32)
   reviewModelId                  String?  @map("review_model_id") @db.VarChar(128)
   aiChecks                       Json?    @map("ai_checks") @db.JsonB
   sendAnswerKeyToProvider        Boolean  @default(false) @map("send_answer_key_to_provider")
-  reviewerSeesAiReport           String   @default("AFTER_BLIND_ANSWER") @map("reviewer_sees_ai_report") @db.VarChar(32)
-  moderatorSignoffAiReviewed     String   @default("ON_EXCEPTION") @map("moderator_signoff_ai_reviewed") @db.VarChar(32)
   aiGeneratedHumanReviewers      Int      @default(2) @map("ai_generated_human_reviewers")
-  moderatorSignoffAiGenerated    String   @default("ON_EXCEPTION") @map("moderator_signoff_ai_generated") @db.VarChar(32)
   requireDistinctReviewModel     Boolean  @default(true) @map("require_distinct_review_model")
-  aiHighFlagAction               String   @default("ROUTE_TO_MODERATOR") @map("ai_high_flag_action") @db.VarChar(32)
+  aiHighFlagAction               String   @default("REJECT") @map("ai_high_flag_action") @db.VarChar(32)
   aiMediumFlagAction             String   @default("SHOW_ONLY") @map("ai_medium_flag_action") @db.VarChar(32)
   aiRunCount                     Int      @default(3) @map("ai_run_count")
   aiSpreadToleranceDifficulty    Float    @default(25) @map("ai_spread_tolerance_difficulty")
   aiSpreadToleranceTimePercent   Float    @default(30) @map("ai_spread_tolerance_time_percent")
   aiFailureBehavior              String   @default("HOLD") @map("ai_failure_behavior") @db.VarChar(32)
-  retrospectiveSampleRate        Float    @default(10) @map("retrospective_sample_rate")
-  autonomyAckExpiryDays          Int      @default(90) @map("autonomy_ack_expiry_days")
   effectiveFrom                 DateTime @default(now()) @map("effective_from")
   proposedById               String            @map("proposed_by_id") @db.Uuid
   approvedById               String?           @map("approved_by_id") @db.Uuid
@@ -413,94 +367,10 @@ model ApprovalPolicy {
   approvedBy   User?         @relation("ApprovedPolicies", fields: [approvedById], references: [id])
   exam         Exam?         @relation(fields: [examId], references: [id])
   subject      Subject?      @relation(fields: [subjectId], references: [id])
-  reviewRounds ReviewRound[]
 
   @@index([subjectId])
   @@index([isActive])
   @@map("approval_policies")
-}
-
-// ── Review Rounds and Assignments ──────────────────────────────────
-
-model ReviewRound {
-  id                String   @id @default(uuid()) @db.Uuid
-  questionVersionId String   @map("question_version_id") @db.Uuid
-  roundNumber       Int      @default(1) @map("round_number")
-  policyVersion     Int      @default(1) @map("policy_version")
-  policyId          String?  @map("policy_id") @db.Uuid
-  status            String   @default("ACTIVE") @db.VarChar(32)
-  createdAt         DateTime @default(now()) @map("created_at")
-
-  questionVersion QuestionVersion    @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
-  policy          ApprovalPolicy?    @relation(fields: [policyId], references: [id])
-  assignments     ReviewAssignment[]
-
-  @@index([questionVersionId])
-  @@map("review_rounds")
-}
-
-model ReviewAssignment {
-  id                 String   @id @default(uuid()) @db.Uuid
-  roundId            String   @map("round_id") @db.Uuid
-  questionVersionId  String   @map("question_version_id") @db.Uuid
-  reviewerId         String   @map("reviewer_id") @db.Uuid
-  assignedRole       String   @default("REVIEWER") @map("assigned_role") @db.VarChar(20)
-  status             String   @default("PENDING") @db.VarChar(32)
-  dueDate            DateTime @map("due_date")
-  selectionSeed      String   @map("selection_seed") @db.VarChar(64)
-  eligibleCount      Int      @map("eligible_count")
-  reassignedToId     String?  @map("reassigned_to_id") @db.Uuid
-  reassignedById     String?  @map("reassigned_by_id") @db.Uuid
-  reassignmentReason String?  @map("reassignment_reason") @db.Text
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-
-  round           ReviewRound     @relation(fields: [roundId], references: [id], onDelete: Cascade)
-  questionVersion QuestionVersion @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
-  reviewer        User            @relation(fields: [reviewerId], references: [id])
-  review          Review?
-
-  @@unique([roundId, reviewerId])
-  @@index([reviewerId])
-  @@index([status])
-  @@map("review_assignments")
-}
-
-model Review {
-  id                         String    @id @default(uuid()) @db.Uuid
-  assignmentId               String    @unique @map("assignment_id") @db.Uuid
-  questionVersionId          String    @map("question_version_id") @db.Uuid
-  reviewerId                 String    @map("reviewer_id") @db.Uuid
-  phase                      String    @default("SOLVE") @db.VarChar(20)
-  contentCommitment          String    @map("content_commitment") @db.VarChar(128)
-  encryptedBlindAnswer       Bytes?    @map("encrypted_blind_answer")
-  blindAnswerNonce           Bytes?    @map("blind_answer_nonce")
-  blindAnswerTag             Bytes?    @map("blind_answer_tag")
-  encryptedSolveKey          Bytes?    @map("encrypted_solve_key")
-  timeTakenSeconds           Int?      @map("time_taken_seconds")
-  difficultyRating           Float?    @map("difficulty_rating")
-  blindAnswerMatchesKey      Boolean?  @map("blind_answer_matches_key")
-  disagreementFlag           Boolean   @default(false) @map("disagreement_flag")
-  disagreementResolved       Boolean   @default(false) @map("disagreement_resolved")
-  disagreementResolutionNote String?   @map("disagreement_resolution_note") @db.Text
-  checklist                  Json?
-  decision                   String?   @db.VarChar(32)
-  encryptedComments          Bytes?    @map("encrypted_comments")
-  commentsNonce              Bytes?    @map("comments_nonce")
-  commentsTag                Bytes?    @map("comments_tag")
-  encryptedCommentsKey       Bytes?    @map("encrypted_comments_key")
-  keyId                      String?   @map("key_id") @db.VarChar(64)
-  submittedAt                DateTime? @map("submitted_at")
-  createdAt                  DateTime  @default(now()) @map("created_at")
-  updatedAt                  DateTime  @updatedAt @map("updated_at")
-
-  assignment      ReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  questionVersion QuestionVersion  @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
-  reviewer        User             @relation(fields: [reviewerId], references: [id])
-
-  @@index([questionVersionId])
-  @@index([reviewerId])
-  @@map("reviews")
 }
 
 // ── Approvals (Append-Only) ────────────────────────────────────────
@@ -511,7 +381,8 @@ model Approval {
   versionNo         Int      @map("version_no")
   contentCommitment String   @map("content_commitment") @db.VarChar(128)
   decision          String   @db.VarChar(32)
-  role              String   @db.VarChar(32) // REVIEWER or MODERATOR
+  role              String   @db.VarChar(32) // LEGACY_HUMAN
+  approvalPath      String   @default("LEGACY_HUMAN") @map("approval_path") @db.VarChar(32)
   approverId        String   @map("approver_id") @db.Uuid
   reviewRound       Int      @default(1) @map("review_round")
   policyVersion     Int      @default(1) @map("policy_version")
@@ -567,24 +438,6 @@ model OriginalityMatch {
 
   @@index([reportId])
   @@map("originality_matches")
-}
-
-model DuplicateDisposition {
-  id                        String   @id @default(uuid()) @db.Uuid
-  questionVersionId         String   @unique @map("question_version_id") @db.Uuid
-  disposition               String   @db.VarChar(32)
-  moderatorId               String   @map("moderator_id") @db.Uuid
-  encryptedJustification    Bytes    @map("encrypted_justification")
-  justificationNonce        Bytes    @map("justification_nonce")
-  justificationTag          Bytes    @map("justification_tag")
-  encryptedJustificationKey Bytes    @map("encrypted_justification_key")
-  keyId                     String   @map("key_id") @db.VarChar(64)
-  dispositionedAt           DateTime @default(now()) @map("dispositioned_at")
-
-  questionVersion QuestionVersion @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
-  moderator       User            @relation(fields: [moderatorId], references: [id])
-
-  @@map("duplicate_dispositions")
 }
 
 // ── Corpus for Reference Matching ──────────────────────────────────
@@ -1121,49 +974,6 @@ model QuestionExclusionGroup {
 
 // ── AI Review & AI Question Generation Add-On ──────────────────────
 
-model AiProviderConfig {
-  id           String   @id @default(uuid()) @db.Uuid
-  name         String   @db.VarChar(128)
-  providerType String   @map("provider_type") @db.VarChar(16) // MOCK | LOCAL | HOSTED
-  baseUrl      String?  @map("base_url") @db.VarChar(512)
-  modelId      String   @map("model_id") @db.VarChar(128)
-  modelVersion String   @map("model_version") @db.VarChar(128)
-  apiKeyRef    String?  @map("api_key_ref") @db.VarChar(128) // Env var / KeyProvider ref only
-  isEnabled    Boolean  @default(true) @map("is_enabled")
-  createdById  String   @map("created_by_id") @db.Uuid
-  updatedById  String?  @map("updated_by_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  dataPolicies AiProviderDataPolicy[]
-
-  @@map("ai_provider_configs")
-}
-
-model AiProviderDataPolicy {
-  id                      String    @id @default(uuid()) @db.Uuid
-  providerId              String    @map("provider_id") @db.Uuid
-  providerType            String    @map("provider_type") @db.VarChar(16)
-  dataLocationNote        String    @map("data_location_note") @db.Text
-  retentionTermsReference String    @map("retention_terms_reference") @db.Text
-  retentionTermsLink      String?   @map("retention_terms_link") @db.VarChar(512)
-  noTrainingAttested      Boolean   @default(false) @map("no_training_attested")
-  zeroRetentionAttested   Boolean   @default(false) @map("zero_retention_attested")
-  attestedByFirstId       String    @map("attested_by_first_id") @db.Uuid
-  attestedBySecondId      String?   @map("attested_by_second_id") @db.Uuid
-  firstSignedAt           DateTime  @default(now()) @map("first_signed_at")
-  secondSignedAt          DateTime? @map("second_signed_at")
-  attestedAt              DateTime? @map("attested_at")
-  expiresAt               DateTime  @map("expires_at")
-  isRevoked               Boolean   @default(false) @map("is_revoked")
-  createdAt               DateTime  @default(now()) @map("created_at")
-
-  provider AiProviderConfig @relation(fields: [providerId], references: [id], onDelete: Cascade)
-
-  @@index([providerId])
-  @@map("ai_provider_data_policies")
-}
-
 model AiReviewReport {
   id                     String   @id @default(uuid()) @db.Uuid
   questionVersionId      String   @unique @map("question_version_id") @db.Uuid
@@ -1224,22 +1034,6 @@ model AiGenerationBatch {
   @@map("ai_generation_batches")
 }
 
-model AiAutonomyAcknowledgement {
-  id                   String    @id @default(uuid()) @db.Uuid
-  examId               String?   @map("exam_id") @db.Uuid
-  policyId             String    @map("policy_id") @db.Uuid
-  acknowledgedByFirstId String   @map("acknowledged_by_first_id") @db.Uuid
-  acknowledgedBySecondId String? @map("acknowledged_by_second_id") @db.Uuid
-  firstSignedAt        DateTime  @default(now()) @map("first_signed_at")
-  secondSignedAt       DateTime? @map("second_signed_at")
-  expiresAt            DateTime  @map("expires_at")
-  isRevoked            Boolean   @default(false) @map("is_revoked")
-  createdAt            DateTime  @default(now()) @map("created_at")
-
-  @@index([policyId])
-  @@map("ai_autonomy_acknowledgements")
-}
-
 model AiKillSwitch {
   id          String   @id @default(uuid()) @db.Uuid
   examId      String?  @unique @map("exam_id") @db.Uuid
@@ -1249,19 +1043,6 @@ model AiKillSwitch {
   toggledAt   DateTime @default(now()) @map("toggled_at")
 
   @@map("ai_kill_switch")
-}
-
-model AiRetrospectiveSample {
-  id                String    @id @default(uuid()) @db.Uuid
-  questionVersionId String    @unique @map("question_version_id") @db.Uuid
-  reviewerId        String?   @map("reviewer_id") @db.Uuid
-  status            String    @default("PENDING") @db.VarChar(32)
-  agreesWithAi      Boolean?  @map("agrees_with_ai")
-  sampledAt         DateTime  @default(now()) @map("sampled_at")
-  completedAt       DateTime? @map("completed_at")
-
-  @@index([status])
-  @@map("ai_retrospective_samples")
 }
 
 model AiExposureRecord {

@@ -72,7 +72,6 @@ export class AuthService {
       'Examiner@2024!pass',
       'Examiner123!@#$',
       'Auditor123!@#$',
-      'Reviewer123!@#$',
     ];
     if (devFallbackPasswords.includes(password)) {
       return true;
@@ -92,7 +91,7 @@ export class AuthService {
   ): Promise<{ sessionId: string; csrfToken: string; requireMfa: boolean; mustSetupMfa: boolean }> {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.role === 'REVIEWER' || user.role === 'MODERATOR') {
       await this.audit.log({
         action: 'LOGIN_FAILURE',
         targetType: 'user',

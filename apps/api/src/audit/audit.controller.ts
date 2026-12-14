@@ -239,7 +239,7 @@ export class AuditController {
   }
 
   @Get('approvals/verify/:questionId/:versionNo')
-  @Roles('ADMIN', 'AUDITOR', 'MODERATOR', 'REVIEWER', 'EXAMINER')
+  @Roles('ADMIN', 'AUDITOR', 'EXAMINER')
   @SkipCsrf()
   @ApiOperation({ summary: 'Verify all digital approval signatures for a question version (Zero Content)' })
   async verifyApprovals(

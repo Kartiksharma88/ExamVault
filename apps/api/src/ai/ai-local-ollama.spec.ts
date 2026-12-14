@@ -43,14 +43,15 @@ describe('Local Ollama AI Review & Generation', () => {
     );
 
     const id = await svc.resolveDefaultProviderId('admin-1');
-    expect(id).toBe('local-ollama-id');
-    expect(prisma.aiProviderConfig.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(id).toBe('local-env');
+    const cfg = await svc.toRuntimeConfig(id);
+    expect(cfg).toEqual(
+      expect.objectContaining({
         providerType: 'LOCAL',
         baseUrl: 'http://localhost:11434',
         modelId: 'qwen2.5:3b',
       }),
-    });
+    );
   });
 
   it('AiReviewService falls back to default LOCAL provider when policy.aiProviderId is null', async () => {
@@ -291,22 +292,30 @@ describe('Local Ollama AI Review & Generation', () => {
       } as any,
       gateway,
       governance,
-      { routeQuestionVersion: jest.fn().mockResolvedValue({ finalStatus: 'READY_FOR_REVIEW' }) } as any,
     );
 
-    const batch = await svc.createAndRunBatch(
-      {
-        examId: 'exam-1',
-        subjectId: 'sub-1',
-        sourceQuestionId: 'src-q-1',
-        questionType: 'MCQ_SINGLE',
-        targetDifficulty: 50,
-        cognitiveLevel: 'APPLY',
-        language: 'EN',
-        count: 1,
-      },
-      'admin-1',
-    );
+    const prevFlag = process.env.AI_GENERATION_BATCH_ENABLED;
+    process.env.AI_GENERATION_BATCH_ENABLED = 'true';
+    let batch: any;
+    try {
+      batch = await svc.createAndRunBatch(
+        {
+          examId: 'exam-1',
+          subjectId: 'sub-1',
+          sourceQuestionId: 'src-q-1',
+          questionType: 'MCQ_SINGLE',
+          targetDifficulty: 50,
+          cognitiveLevel: 'APPLY',
+          language: 'EN',
+          count: 1,
+        },
+        'admin-1',
+      );
+      expect(batch).toBeDefined();
+    } finally {
+      if (prevFlag === undefined) delete process.env.AI_GENERATION_BATCH_ENABLED;
+      else process.env.AI_GENERATION_BATCH_ENABLED = prevFlag;
+    }
 
     expect(gateway.generate).toHaveBeenCalledWith(
       expect.objectContaining({

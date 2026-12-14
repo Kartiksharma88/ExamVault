@@ -3,10 +3,9 @@ import { QuestionsService } from './questions.service';
 import { QuestionsController } from './questions.controller';
 import { CryptoModule } from '../crypto/crypto.module';
 import { OriginalityModule } from '../originality/originality.module';
-import { ReviewModule } from '../review/review.module';
 
 @Module({
-  imports: [CryptoModule, forwardRef(() => OriginalityModule), forwardRef(() => ReviewModule)],
+  imports: [CryptoModule, forwardRef(() => OriginalityModule)],
   controllers: [QuestionsController],
   providers: [QuestionsService],
   exports: [QuestionsService],

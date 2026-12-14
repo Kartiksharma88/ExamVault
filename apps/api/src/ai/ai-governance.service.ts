@@ -11,12 +11,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { KEY_PROVIDER, KeyProvider } from '../crypto/key-provider.interface';
 import { AiGatewayClient, GatewayProviderConfig } from './ai-gateway.client';
-import {
-  AttestAiProviderInput,
-  AutonomyAckInput,
-  CreateAiProviderInput,
-  ToggleKillSwitchInput,
-} from '@examvault/shared';
+import { ToggleKillSwitchInput } from '@examvault/shared';
 
 const UNPINNED_ALIASES = new Set(['latest', 'auto', 'default', 'current', '*', 'main', 'edge']);
 
@@ -197,107 +192,25 @@ export class AiGovernanceService {
     }
   }
 
-  async createProvider(input: CreateAiProviderInput, adminId: string) {
-    const admin = await this.prisma.user.findUniqueOrThrow({ where: { id: adminId } });
-    if (admin.role !== 'ADMIN') {
-      throw new ForbiddenException('Only ADMIN users can configure AI providers');
+  async toRuntimeConfig(_providerId?: string, overrideModelId?: string | null): Promise<GatewayProviderConfig> {
+    const localEnv = this.getLocalEnvConfig();
+    if (localEnv && process.env.AI_PROVIDER_MODE !== 'MOCK') {
+      return {
+        providerType: 'LOCAL',
+        baseUrl: localEnv.baseUrl,
+        modelId: overrideModelId || localEnv.modelId,
+        modelVersion: localEnv.modelVersion,
+        timeoutMs: Number(process.env.AI_LOCAL_TIMEOUT_MS || '120000'),
+      };
     }
 
-    this.assertPinnedModel(input.modelId, input.modelVersion);
-
-    if (input.providerType !== 'MOCK' && !input.baseUrl) {
-      throw new BadRequestException('baseUrl is required for LOCAL and HOSTED providers');
-    }
-
-    const provider = await this.prisma.aiProviderConfig.create({
-      data: {
-        name: input.name,
-        providerType: input.providerType,
-        baseUrl: input.baseUrl ?? null,
-        modelId: input.modelId,
-        modelVersion: input.modelVersion,
-        apiKeyRef: input.apiKeyRef ?? null,
-        createdById: adminId,
-      },
-    });
-
-    await this.audit.log({
-      actorId: adminId,
-      action: 'AI_PROVIDER_CREATED',
-      targetType: 'ai_provider_config',
-      targetId: provider.id,
-      metadata: {
-        providerType: provider.providerType,
-        modelId: provider.modelId,
-        modelVersion: provider.modelVersion,
-      },
-    });
-
-    return provider;
-  }
-
-  async listProviders() {
-    return this.prisma.aiProviderConfig.findMany({
-      include: {
-        dataPolicies: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  async toRuntimeConfig(providerId: string, overrideModelId?: string | null): Promise<GatewayProviderConfig> {
-    const provider = await this.prisma.aiProviderConfig.findUnique({
-      where: { id: providerId },
-      include: {
-        dataPolicies: {
-          where: { isRevoked: false },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-      },
-    });
-    if (!provider || !provider.isEnabled) {
-      throw new BadRequestException('AI provider is not found or disabled');
-    }
-
-    // Fail-closed: HOSTED provider requires an unexpired dual-admin attestation with both flags true
-    // (unless explicitly provisioned via .env with AI_ENV_PROVIDER_ENABLED=true)
-    const envTrusted =
-      provider.providerType === 'HOSTED' &&
-      process.env.AI_ENV_PROVIDER_ENABLED === 'true' &&
-      provider.apiKeyRef === 'AI_HOSTED_API_KEY' &&
-      Boolean(process.env.AI_HOSTED_API_KEY);
-
-    if (provider.providerType === 'HOSTED' && !envTrusted) {
-      const att = provider.dataPolicies[0];
-      if (
-        !att ||
-        !att.attestedAt ||
-        !att.noTrainingAttested ||
-        !att.zeroRetentionAttested ||
-        att.expiresAt < new Date()
-      ) {
-        throw new ForbiddenException(
-          'HOSTED_PROVIDER_UNATTESTED: A HOSTED provider cannot be used without an unexpired two-admin data-handling attestation (no-training and zero-retention both true).',
-        );
-      }
-    }
-
-    const timeoutMs =
-      provider.providerType === 'LOCAL'
-        ? Number(process.env.AI_LOCAL_TIMEOUT_MS || '120000')
-        : undefined;
-
+    const mockModelId = overrideModelId || process.env.AI_MOCK_MODEL_ID || 'mock-deterministic-v1';
+    const mockModelVersion = process.env.AI_MOCK_MODEL_VERSION || '2026-12-01';
+    this.assertPinnedModel(mockModelId, mockModelVersion);
     return {
-      providerType: provider.providerType as 'MOCK' | 'LOCAL' | 'HOSTED',
-      baseUrl: provider.baseUrl ?? undefined,
-      modelId: overrideModelId || provider.modelId,
-      modelVersion: provider.modelVersion,
-      apiKeyRef: provider.apiKeyRef ?? undefined,
-      ...(timeoutMs ? { timeoutMs } : {}),
+      providerType: 'MOCK',
+      modelId: mockModelId,
+      modelVersion: mockModelVersion,
     };
   }
 
@@ -311,232 +224,8 @@ export class AiGovernanceService {
     return { baseUrl, modelId, modelVersion };
   }
 
-  async resolveDefaultProviderId(adminId: string): Promise<string> {
-    const localEnv = this.getLocalEnvConfig();
-    if (localEnv) {
-      const matchingLocal = await this.prisma.aiProviderConfig.findFirst({
-        where: {
-          isEnabled: true,
-          providerType: 'LOCAL',
-          baseUrl: localEnv.baseUrl,
-          modelId: localEnv.modelId,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-      if (matchingLocal) return matchingLocal.id;
-
-      const anyLocal = await this.prisma.aiProviderConfig.findFirst({
-        where: { isEnabled: true, providerType: 'LOCAL' },
-        orderBy: { createdAt: 'desc' },
-      });
-      if (anyLocal) return anyLocal.id;
-
-      const createdLocal = await this.prisma.aiProviderConfig.create({
-        data: {
-          name: `Local Ollama (${localEnv.modelId})`,
-          providerType: 'LOCAL',
-          baseUrl: localEnv.baseUrl,
-          modelId: localEnv.modelId,
-          modelVersion: localEnv.modelVersion,
-          createdById: adminId,
-        },
-      });
-      return createdLocal.id;
-    }
-
-    const existing = await this.prisma.aiProviderConfig.findFirst({
-      where: { isEnabled: true },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (existing) return existing.id;
-
-    if (process.env.AI_HOSTED_BASE_URL && process.env.AI_HOSTED_MODEL_ID) {
-      const created = await this.prisma.aiProviderConfig.create({
-        data: {
-          name: 'Env Hosted Provider',
-          providerType: 'HOSTED',
-          baseUrl: process.env.AI_HOSTED_BASE_URL,
-          modelId: process.env.AI_HOSTED_MODEL_ID,
-          modelVersion: process.env.AI_HOSTED_MODEL_VERSION || '2026-11-30',
-          apiKeyRef: 'AI_HOSTED_API_KEY',
-          createdById: adminId,
-        },
-      });
-      return created.id;
-    }
-
-    const mock = await this.prisma.aiProviderConfig.create({
-      data: {
-        name: 'Default Mock Provider',
-        providerType: 'MOCK',
-        modelId: 'mock-deterministic-v1',
-        modelVersion: '2026-11-30',
-        createdById: adminId,
-      },
-    });
-    return mock.id;
-  }
-
-  async testConnection(providerId: string, adminId: string) {
-    if (await this.isKillSwitchActive()) {
-      throw new ForbiddenException('AI kill switch is active');
-    }
-    const provider = await this.prisma.aiProviderConfig.findUnique({ where: { id: providerId } });
-    if (!provider) throw new NotFoundException('Provider not found');
-
-    const runtime: GatewayProviderConfig = {
-      providerType: provider.providerType as any,
-      baseUrl: provider.baseUrl ?? undefined,
-      modelId: provider.modelId,
-      modelVersion: provider.modelVersion,
-      apiKeyRef: provider.apiKeyRef ?? undefined,
-      ...(provider.providerType === 'LOCAL'
-        ? { timeoutMs: Number(process.env.AI_LOCAL_TIMEOUT_MS || '120000') }
-        : {}),
-    };
-
-    const result = await this.gateway.testConnection(runtime);
-    await this.audit.log({
-      actorId: adminId,
-      action: 'AI_TEST_CONNECTION',
-      targetType: 'ai_provider_config',
-      targetId: providerId,
-      metadata: { ok: result.ok, modelId: provider.modelId },
-    });
-    return result;
-  }
-
-  // ── Data-Handling Attestation (Section 3) ─────────────────────────
-
-  async proposeAttestation(input: AttestAiProviderInput, adminId: string) {
-    await this.assertAdminStepUpMfa(adminId, input.totpToken);
-
-    const provider = await this.prisma.aiProviderConfig.findUnique({
-      where: { id: input.providerId },
-    });
-    if (!provider) throw new NotFoundException('AI provider not found');
-
-    const expiresAt = new Date(Date.now() + input.expiryDays * 86400000);
-    const attestation = await this.prisma.aiProviderDataPolicy.create({
-      data: {
-        providerId: input.providerId,
-        providerType: provider.providerType,
-        dataLocationNote: input.dataLocationNote,
-        retentionTermsReference: input.retentionTermsReference,
-        retentionTermsLink: input.retentionTermsLink ?? null,
-        noTrainingAttested: input.noTrainingAttested,
-        zeroRetentionAttested: input.zeroRetentionAttested,
-        attestedByFirstId: adminId,
-        expiresAt,
-      },
-    });
-
-    return attestation;
-  }
-
-  async cosignAttestation(attestationId: string, totpToken: string, adminId: string) {
-    await this.assertAdminStepUpMfa(adminId, totpToken);
-
-    const att = await this.prisma.aiProviderDataPolicy.findUnique({
-      where: { id: attestationId },
-    });
-    if (!att) throw new NotFoundException('Attestation not found');
-    if (att.attestedByFirstId === adminId) {
-      throw new ForbiddenException(
-        'Two-person rule: A different ADMIN user must co-sign the provider data-handling attestation.',
-      );
-    }
-    if (att.attestedAt) {
-      throw new BadRequestException('Attestation is already co-signed');
-    }
-
-    const updated = await this.prisma.aiProviderDataPolicy.update({
-      where: { id: attestationId },
-      data: {
-        attestedBySecondId: adminId,
-        secondSignedAt: new Date(),
-        attestedAt: new Date(),
-      },
-    });
-
-    await this.audit.log({
-      actorId: adminId,
-      action: 'AI_PROVIDER_ATTESTED',
-      targetType: 'ai_provider_data_policy',
-      targetId: updated.id,
-      metadata: {
-        providerId: updated.providerId,
-        noTrainingAttested: updated.noTrainingAttested,
-        zeroRetentionAttested: updated.zeroRetentionAttested,
-        expiresAt: updated.expiresAt.toISOString(),
-      },
-    });
-
-    return updated;
-  }
-
-  // ── Autonomy Acknowledgements (Two-Admin, Expiring) ───────────────
-
-  async proposeAutonomyAcknowledgement(input: AutonomyAckInput, adminId: string) {
-    await this.assertAdminStepUpMfa(adminId, input.totpToken);
-    const policy = await this.prisma.approvalPolicy.findUnique({ where: { id: input.policyId } });
-    if (!policy) throw new NotFoundException('Policy not found');
-
-    const expiryDays = policy.autonomyAckExpiryDays || 90;
-    const expiresAt = new Date(Date.now() + expiryDays * 86400000);
-
-    return this.prisma.aiAutonomyAcknowledgement.create({
-      data: {
-        examId: input.examId ?? policy.examId ?? null,
-        policyId: policy.id,
-        acknowledgedByFirstId: adminId,
-        expiresAt,
-      },
-    });
-  }
-
-  async cosignAutonomyAcknowledgement(ackId: string, totpToken: string, adminId: string) {
-    await this.assertAdminStepUpMfa(adminId, totpToken);
-    const ack = await this.prisma.aiAutonomyAcknowledgement.findUnique({ where: { id: ackId } });
-    if (!ack) throw new NotFoundException('Acknowledgement not found');
-    if (ack.acknowledgedByFirstId === adminId) {
-      throw new ForbiddenException(
-        'Two-person rule: A different ADMIN user must co-sign the autonomy acknowledgement.',
-      );
-    }
-
-    const updated = await this.prisma.aiAutonomyAcknowledgement.update({
-      where: { id: ackId },
-      data: {
-        acknowledgedBySecondId: adminId,
-        secondSignedAt: new Date(),
-      },
-    });
-
-    await this.audit.log({
-      actorId: adminId,
-      action: 'AI_AUTONOMY_ACKNOWLEDGED',
-      targetType: 'ai_autonomy_acknowledgement',
-      targetId: updated.id,
-      metadata: {
-        policyId: updated.policyId,
-        expiresAt: updated.expiresAt.toISOString(),
-      },
-    });
-
-    return updated;
-  }
-
-  async findValidAutonomyAcknowledgement(policyId: string) {
-    return this.prisma.aiAutonomyAcknowledgement.findFirst({
-      where: {
-        policyId,
-        isRevoked: false,
-        acknowledgedBySecondId: { not: null },
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { secondSignedAt: 'desc' },
-    });
+  async resolveDefaultProviderId(_adminId?: string): Promise<string> {
+    return this.getLocalEnvConfig() && process.env.AI_PROVIDER_MODE !== 'MOCK' ? 'local-env' : 'mock-default';
   }
 
   // ── Exposure Reports (P4) ─────────────────────────────────────────

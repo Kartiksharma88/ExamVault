@@ -7,7 +7,6 @@ import { PoliciesService } from '../policies/policies.service';
 import { OriginalityService } from '../originality/originality.service';
 import { AiGatewayClient } from './ai-gateway.client';
 import { AiGovernanceService } from './ai-governance.service';
-import { AiAutonomyService } from './ai-autonomy.service';
 import { CreateAiGenerationBatchInput } from '@examvault/shared';
 
 @Injectable()
@@ -20,7 +19,6 @@ export class AiGenerationService {
     private readonly originality: OriginalityService,
     private readonly gateway: AiGatewayClient,
     private readonly governance: AiGovernanceService,
-    private readonly autonomy: AiAutonomyService,
   ) {}
 
   /**
@@ -223,17 +221,7 @@ export class AiGenerationService {
         // Mechanical check 1: Server-side originality screening (H2)
         // Create an OriginalityReport (uses originality-service if online, or clean fallback only when service is offline? Wait: fail closed or call originalityService!)
         await this.runOriginalityOrCreateReport(qv.id);
-
-        // Route through AI review, verification solve, distinct review model check, and H1-H3 autonomy
-        const outcome = await this.autonomy.routeQuestionVersion(qv.id, {
-          generatingModelId: genRuntime.modelId,
-          reviewProviderId,
-          reviewModelId: reviewRuntime.modelId,
-        });
-
-        if (outcome.finalStatus === 'APPROVED') approvedCount++;
-        else if (outcome.finalStatus === 'REJECTED') rejectedCount++;
-        else flaggedCount++;
+        flaggedCount++;
       }
 
       const completed = await this.prisma.aiGenerationBatch.update({

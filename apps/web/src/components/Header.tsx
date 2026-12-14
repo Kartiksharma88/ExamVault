@@ -55,8 +55,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
   const handleBrandClick = () => {
     if (role === 'ADMIN') onSelectTab('admin-generation');
     else if (role === 'AUDITOR') onSelectTab('audit');
-    else if (role === 'REVIEWER') onSelectTab('review-queue');
-    else if (role === 'MODERATOR') onSelectTab('moderator-console');
     else onSelectTab('dashboard');
   };
 
@@ -222,26 +220,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, onSelectTab }) => {
                 <span>Audit Chain</span>
               </button>
             </>
-          )}
-
-          {role === 'REVIEWER' && (
-            <button
-              onClick={() => onSelectTab('review-queue')}
-              className={getNavButtonClass('review-queue')}
-            >
-              <FileText className="w-3.5 h-3.5 text-red-500" />
-              <span>Review Workspace</span>
-            </button>
-          )}
-
-          {role === 'MODERATOR' && (
-            <button
-              onClick={() => onSelectTab('moderator-console')}
-              className={getNavButtonClass('moderator-console')}
-            >
-              <Shield className="w-3.5 h-3.5 text-red-500" />
-              <span>Moderator Console</span>
-            </button>
           )}
 
           {role === 'CUSTODIAN' && (

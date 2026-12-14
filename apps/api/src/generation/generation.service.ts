@@ -98,7 +98,6 @@ export class GenerationService {
         status: true,
         question: { select: { subjectId: true } },
         originalityReport: { select: { id: true } },
-        duplicateDisposition: { select: { id: true } },
       },
     });
 
@@ -129,13 +128,9 @@ export class GenerationService {
       const sId = v.question.subjectId;
       const subBucket = perSubject.get(sId);
 
-      const hasPendingModAction =
-        v.status === 'DUPLICATE_FLAGGED' && !v.duplicateDisposition;
-
       const classification = classifyQuestionState({
         status: v.status,
         isEligible: false, // Already counted via the eligible view
-        hasPendingModeratorAction: hasPendingModAction,
       });
 
       if (classification === BankOverviewBucket.PENDING_REVIEWER) {

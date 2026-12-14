@@ -12,8 +12,6 @@ import { AdminPage } from './pages/AdminPage';
 import { AuditorPage } from './pages/AuditorPage';
 import { ImportPage } from './pages/ImportPage';
 import { StatsPage } from './pages/StatsPage';
-import { ReviewerWorkspace } from './pages/ReviewerWorkspace';
-import { ModeratorConsole } from './pages/ModeratorConsole';
 import { AdminPoliciesPage } from './pages/AdminPoliciesPage';
 import { AdminGenerationPage } from './pages/AdminGenerationPage';
 import { AdminCorpusPage } from './pages/AdminCorpusPage';
@@ -40,10 +38,6 @@ const getDefaultTabForRole = (role?: string): string => {
       return 'admin-generation';
     case 'AUDITOR':
       return 'audit';
-    case 'REVIEWER':
-      return 'review-queue';
-    case 'MODERATOR':
-      return 'moderator-console';
     case 'EXAMINER':
     default:
       return 'dashboard';
@@ -67,10 +61,6 @@ const isTabAllowedForRole = (tab: string, role?: string): boolean => {
       ].includes(tab);
     case 'AUDITOR':
       return ['audit', 'stats'].includes(tab);
-    case 'REVIEWER':
-      return ['review-queue', 'stats'].includes(tab);
-    case 'MODERATOR':
-      return ['moderator-console', 'stats'].includes(tab);
     case 'EXAMINER':
       return ['dashboard', 'editor', 'import', 'stats'].includes(tab);
     default:
@@ -157,13 +147,6 @@ const MainLayout: React.FC = () => {
         )}
 
         {/* Reviewer Workspace */}
-        {resolvedTab === 'review-queue' && <ReviewerWorkspace />}
-
-        {/* Moderator Console */}
-        {resolvedTab === 'moderator-console' && (
-          <ModeratorConsole />
-        )}
-
         {/* Admin Tabs */}
         {(resolvedTab === 'admin-users' || resolvedTab === 'admin-syllabus' || resolvedTab === 'admin-workflow') && (
           <AdminPage

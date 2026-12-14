@@ -11,7 +11,7 @@ export class CorpusController {
   constructor(private corpusService: CorpusService) {}
 
   @Get('sources')
-  @Roles('ADMIN', 'MODERATOR', 'AUDITOR')
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List all reference corpus sources' })
   async listSources() {
     const sources = await this.corpusService.listSources();

@@ -15,10 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CryptoService } from '../crypto/crypto.service';
 import { AuditService } from '../audit/audit.service';
 import { PoliciesService } from '../policies/policies.service';
-import { ReviewService } from '../review/review.service';
-import { AiAutonomyService } from '../ai/ai-autonomy.service';
 import {
-  DuplicateDispositionInput,
   DraftCheckRequest,
   SubmitJustificationInput,
 } from '@examvault/shared';
@@ -35,10 +32,6 @@ export class OriginalityService implements OnModuleInit {
     private audit: AuditService,
     private policies: PoliciesService,
     private config: ConfigService,
-    @Inject(forwardRef(() => ReviewService))
-    private reviewService: ReviewService,
-    @Inject(forwardRef(() => AiAutonomyService))
-    private aiAutonomy: AiAutonomyService,
   ) {
     this.serviceUrl = this.config.get<string>('ORIGINALITY_SERVICE_URL', 'http://localhost:8000');
     this.serviceToken = this.config.get<string>(
@@ -677,114 +670,7 @@ export class OriginalityService implements OnModuleInit {
       this.logger.warn(`Failed adding screened version ${version.id} to copy index: ${e.message}`);
     }
 
-    // Route through AI review (Local Ollama) if AI mode is active, otherwise assign human reviewers directly
-    if (savedReport.targetStatus === 'READY_FOR_REVIEW') {
-      if (useAiRouting) {
-        try {
-          await this.aiAutonomy.routeQuestionVersion(versionId);
-        } catch (err: any) {
-          this.logger.error(`AI routing failed for ${versionId}: ${err.message}`);
-        }
-      } else {
-        try {
-          await this.reviewService.assignReviewers(versionId);
-        } catch (err: any) {
-          this.logger.error(`Automatic reviewer assignment failed for ${versionId}: ${err.message}`);
-        }
-      }
-    }
-
     return savedReport;
-  }
-
-  /**
-   * Moderator duplicate disposition
-   */
-  async dispositionDuplicate(
-    versionId: string,
-    input: DuplicateDispositionInput,
-    moderatorId: string,
-  ) {
-    const version = await this.prisma.questionVersion.findUniqueOrThrow({
-      where: { id: versionId },
-      include: { question: true },
-    });
-
-    if (version.status !== 'DUPLICATE_FLAGGED') {
-      throw new BadRequestException('Question is not in DUPLICATE_FLAGGED status');
-    }
-
-    // Moderator cannot disposition a question they authored
-    if (version.authorId === moderatorId) {
-      throw new ForbiddenException('A moderator cannot disposition a duplicate flag on their own question');
-    }
-
-    // Envelope-encrypt justification
-    const encJustification = await this.crypto.encrypt(
-      JSON.stringify({ justification: input.justification, disposition: input.disposition }),
-      `disposition:${versionId}`,
-    );
-
-    const nextStatus =
-      input.disposition === 'CONFIRMED_DUPLICATE' ? 'REJECTED' : 'READY_FOR_REVIEW';
-
-    await this.prisma.$transaction(async (tx) => {
-      // Upsert disposition
-      await tx.duplicateDisposition.upsert({
-        where: { questionVersionId: versionId },
-        create: {
-          questionVersionId: versionId,
-          disposition: input.disposition,
-          moderatorId,
-          encryptedJustification: encJustification.ciphertext,
-          justificationNonce: encJustification.nonce,
-          justificationTag: encJustification.tag,
-          encryptedJustificationKey: encJustification.wrappedKey,
-          keyId: encJustification.keyId,
-        },
-        update: {
-          disposition: input.disposition,
-          moderatorId,
-          encryptedJustification: encJustification.ciphertext,
-          justificationNonce: encJustification.nonce,
-          justificationTag: encJustification.tag,
-          encryptedJustificationKey: encJustification.wrappedKey,
-          keyId: encJustification.keyId,
-          dispositionedAt: new Date(),
-        },
-      });
-
-      // Update version status
-      await tx.questionVersion.update({
-        where: { id: versionId },
-        data: { status: nextStatus },
-      });
-    });
-
-    await this.audit.log({
-      actorId: moderatorId,
-      action: 'DUPLICATE_DISPOSITION',
-      targetType: 'question_version',
-      targetId: versionId,
-      metadata: {
-        disposition: input.disposition,
-        nextStatus,
-        versionNo: version.versionNo,
-      },
-    });
-
-    // If cleared to READY_FOR_REVIEW, trigger reviewer assignment
-    if (nextStatus === 'READY_FOR_REVIEW') {
-      try {
-        await this.reviewService.assignReviewers(versionId);
-      } catch (err: any) {
-        this.logger.error(
-          `Reviewer assignment failed following duplicate disposition for ${versionId}: ${err.message}`,
-        );
-      }
-    }
-
-    return { success: true, disposition: input.disposition, nextStatus };
   }
 
   /**

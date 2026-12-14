@@ -19,10 +19,7 @@ import { AiAuthorAssistService } from './ai-author-assist.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AiAuthorAssistSchema,
-  AttestAiProviderSchema,
-  AutonomyAckSchema,
   CreateAiGenerationBatchSchema,
-  CreateAiProviderSchema,
   ToggleKillSwitchSchema,
 } from '@examvault/shared';
 
@@ -39,7 +36,7 @@ export class AiController {
   ) {}
 
   @Get('health')
-  @Roles('ADMIN', 'MODERATOR', 'AUDITOR')
+  @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'Get AI gateway and kill-switch status (counts/statuses only)' })
   async health() {
     const [gw, killSwitches] = await Promise.all([
@@ -62,101 +59,6 @@ export class AiController {
     const parsed = ToggleKillSwitchSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
     const data = await this.governance.toggleKillSwitch(parsed.data, req.userId!);
-    return { success: true, data };
-  }
-
-  @Get('providers')
-  @Roles('ADMIN', 'AUDITOR')
-  @ApiOperation({ summary: 'List configured AI providers and attestation statuses (no secrets)' })
-  async listProviders() {
-    const providers = await this.governance.listProviders();
-    return { success: true, data: providers };
-  }
-
-  @Post('providers')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Register a pinned AI provider (ADMIN only)' })
-  async createProvider(@Body() body: any, @Req() req: Request) {
-    const parsed = CreateAiProviderSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const data = await this.governance.createProvider(parsed.data, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('test-connection')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Test the default/.env AI provider using a SYNTHETIC question only' })
-  async testDefaultConnection(@Req() req: Request) {
-    const providerId = await this.governance.resolveDefaultProviderId(req.userId!);
-    const data = await this.governance.testConnection(providerId, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('providers/:id/test-connection')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Test AI provider connection using a SYNTHETIC question only' })
-  async testConnection(@Param('id') id: string, @Req() req: Request) {
-    const data = await this.governance.testConnection(id, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('attestations')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Propose provider data-handling attestation (ADMIN + step-up MFA)' })
-  async proposeAttestation(@Body() body: any, @Req() req: Request) {
-    const parsed = AttestAiProviderSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const data = await this.governance.proposeAttestation(parsed.data, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('attestations/:id/cosign')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Co-sign provider data-handling attestation (second ADMIN + step-up MFA)' })
-  async cosignAttestation(
-    @Param('id') id: string,
-    @Body('totpToken') totpToken: string,
-    @Req() req: Request,
-  ) {
-    if (!totpToken || !/^\d{6}$/.test(totpToken)) {
-      throw new BadRequestException('Valid 6-digit totpToken is required');
-    }
-    const data = await this.governance.cosignAttestation(id, totpToken, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('autonomy-ack')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Propose AI autonomy acknowledgement (ADMIN + step-up MFA)' })
-  async proposeAutonomyAck(@Body() body: any, @Req() req: Request) {
-    const parsed = AutonomyAckSchema.safeParse(body);
-    if (!parsed.success) throw new BadRequestException(parsed.error.issues);
-    const data = await this.governance.proposeAutonomyAcknowledgement(parsed.data, req.userId!);
-    return { success: true, data };
-  }
-
-  @Post('autonomy-ack/:id/cosign')
-  @Roles('ADMIN')
-  @ApiOperation({ summary: 'Co-sign AI autonomy acknowledgement (second ADMIN + step-up MFA)' })
-  async cosignAutonomyAck(
-    @Param('id') id: string,
-    @Body('totpToken') totpToken: string,
-    @Req() req: Request,
-  ) {
-    if (!totpToken || !/^\d{6}$/.test(totpToken)) {
-      throw new BadRequestException('Valid 6-digit totpToken is required');
-    }
-    const data = await this.governance.cosignAutonomyAcknowledgement(id, totpToken, req.userId!);
-    return { success: true, data };
-  }
-
-  @Get('autonomy-ack')
-  @Roles('ADMIN', 'AUDITOR')
-  @ApiOperation({ summary: 'List AI autonomy acknowledgements' })
-  async listAutonomyAcks() {
-    const data = await this.prisma.aiAutonomyAcknowledgement.findMany({
-      orderBy: { createdAt: 'desc' },
-    });
     return { success: true, data };
   }
 
@@ -187,7 +89,7 @@ export class AiController {
   }
 
   @Get('submitted-questions')
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles('ADMIN')
   @ApiOperation({
     summary: 'List submitted human-authored question metadata ONLY (no stem/options/answer — H5)',
   })
@@ -207,7 +109,7 @@ export class AiController {
   }
 
   @Post('review/:versionId')
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Run local Ollama AI review on a submitted question version (status/flags only)' })
   async reviewQuestionVersion(@Param('versionId') versionId: string, @Req() req: Request) {
     const providerId = await this.governance.resolveDefaultProviderId(req.userId!);
@@ -229,47 +131,20 @@ export class AiController {
   }
 
   @Post('review-submitted')
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Run local Ollama AI review on pending already-submitted questions (counts/statuses only)' })
   async reviewPendingSubmitted(@Body() body: { limit?: number }, @Req() req: Request) {
     const data = await this.aiReview.reviewPendingSubmittedQuestions(body?.limit ?? 5, req.userId!);
     return { success: true, data };
   }
 
-  @Get('reports/:versionId/reviewer')
-  @Roles('REVIEWER')
-  @ApiOperation({ summary: 'Get AI report for reviewer (enforces AFTER_BLIND_ANSWER / HIDDEN on server)' })
-  async getReportForReviewer(@Param('versionId') versionId: string, @Req() req: Request) {
-    const data = await this.aiReview.getDecryptedReportForReviewer(versionId, req.userId!);
-    return { success: true, data };
-  }
-
-  @Get('reports/:versionId/moderator')
-  @Roles('MODERATOR')
-  @ApiOperation({ summary: 'Get AI report for moderator (ADMIN excluded — H5)' })
-  async getReportForModerator(@Param('versionId') versionId: string) {
-    const data = await this.aiReview.getDecryptedReportForModerator(versionId);
-    return { success: true, data };
-  }
-
   @Post('author-assist')
-  @Roles('EXAMINER', 'ADMIN', 'MODERATOR', 'REVIEWER')
+  @Roles('EXAMINER', 'ADMIN')
   @ApiOperation({ summary: 'AI Question Authoring Assist: convert plain text / symbol names to LaTeX' })
   async assistAuthoring(@Body() body: any) {
     const parsed = AiAuthorAssistSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues);
     const data = await this.authorAssist.assist(parsed.data);
-    return { success: true, data };
-  }
-
-  @Get('retrospective-samples')
-  @Roles('MODERATOR', 'REVIEWER', 'AUDITOR')
-  @ApiOperation({ summary: 'List retrospective AI approval samples (section 5.6)' })
-  async listRetrospectiveSamples() {
-    const data = await this.prisma.aiRetrospectiveSample.findMany({
-      orderBy: { sampledAt: 'desc' },
-      take: 50,
-    });
     return { success: true, data };
   }
 }
