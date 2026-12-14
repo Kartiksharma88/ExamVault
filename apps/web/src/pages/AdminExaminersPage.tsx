@@ -6,6 +6,10 @@ export const AdminExaminersPage: React.FC = () => {
   const [assignments, setAssignments] = useState<any[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
   const [quarantines, setQuarantines] = useState<any[]>([]);
+  const [exams, setExams] = useState<any[]>([]);
+  const [selExamId, setSelExamId] = useState('');
+  const [selSubjectId, setSelSubjectId] = useState('');
+  const [selExaminerId, setSelExaminerId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,16 +20,23 @@ export const AdminExaminersPage: React.FC = () => {
     setError(null);
     try {
       const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
-      const [pRes, aRes, prRes, qRes]: any[] = await Promise.all([
+      const [pRes, aRes, prRes, qRes, exRes]: any[] = await Promise.all([
         apiRequest(`/examiners/profiles${qs}`),
         apiRequest('/examiners/assignments'),
         apiRequest('/examiners/assignments/proposals'),
         apiRequest('/examiners/quarantine'),
+        apiRequest('/syllabus/exams').catch(() => ({ data: [] })),
       ]);
       setProfiles(pRes.data || []);
       setAssignments(aRes.data || []);
       setProposals(prRes.data || []);
       setQuarantines(qRes.data || []);
+      const exList = exRes.data || exRes || [];
+      setExams(exList);
+      if (exList.length > 0 && !selExamId) {
+        setSelExamId(exList[0].id);
+        if (exList[0].subjects?.length > 0) setSelSubjectId(exList[0].subjects[0].id);
+      }
     } catch (err: any) {
       setError(err?.message || 'Failed to load examiner management data');
     } finally {
@@ -75,6 +86,34 @@ export const AdminExaminersPage: React.FC = () => {
       loadData();
     } catch (err: any) {
       setError(err?.message || 'Quarantine proposal failed');
+    }
+  };
+
+  const handleProposeSelection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setActionMsg(null);
+    try {
+      const validFrom = new Date(Date.now() - 60_000).toISOString();
+      const validTo = new Date(Date.now() + 180 * 86400_000).toISOString();
+      const res: any = await apiRequest('/examiners/assignments/propose', {
+        method: 'POST',
+        body: JSON.stringify({
+          examId: selExamId,
+          subjectId: selSubjectId,
+          examinerId: selExaminerId,
+          validFrom,
+          validTo,
+        }),
+      });
+      setActionMsg(
+        res.data?.twoAdminRequired
+          ? 'Selection proposed. A second admin must approve it below.'
+          : 'Examiner assignment activated.',
+      );
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to propose selection');
     }
   };
 
@@ -201,6 +240,52 @@ export const AdminExaminersPage: React.FC = () => {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs space-y-3">
+        <h2 className="font-bold text-slate-900">Select Verified Examiner for Exam &amp; Subject</h2>
+        <form onSubmit={handleProposeSelection} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <select
+            required
+            value={selExamId}
+            onChange={(e) => {
+              setSelExamId(e.target.value);
+              const ex = exams.find((x: any) => x.id === e.target.value);
+              setSelSubjectId(ex?.subjects?.[0]?.id || '');
+            }}
+            className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="">-- Exam --</option>
+            {exams.map((ex: any) => (
+              <option key={ex.id} value={ex.id}>{ex.name}</option>
+            ))}
+          </select>
+          <select
+            required
+            value={selSubjectId}
+            onChange={(e) => setSelSubjectId(e.target.value)}
+            className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="">-- Subject --</option>
+            {(exams.find((x: any) => x.id === selExamId)?.subjects || []).map((s: any) => (
+              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+            ))}
+          </select>
+          <select
+            required
+            value={selExaminerId}
+            onChange={(e) => setSelExaminerId(e.target.value)}
+            className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+          >
+            <option value="">-- Verified Examiner --</option>
+            {profiles.filter((p) => p.status === 'VERIFIED' && !p.quarantined).map((p) => (
+              <option key={p.userId} value={p.userId}>{p.fullName}</option>
+            ))}
+          </select>
+          <button type="submit" className="px-3 py-1.5 bg-slate-900 text-white rounded-lg font-semibold">
+            Propose Selection
+          </button>
+        </form>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs">
