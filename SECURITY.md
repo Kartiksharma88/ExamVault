@@ -10,10 +10,10 @@ ExamVault is a zero-trust examination question bank, review, and authoring frame
 |-----------|--------------|----------------------|
 | **Compromised DBA / DB Leaker** | Direct SQL read/write access to PostgreSQL database | Question stems and answer keys are stored exclusively as AES-256-GCM ciphertexts. The master key is held external to the database. State transitions, approvals, and audit records are protected by PostgreSQL row-level triggers (`trg_question_versions_immutability`, `trg_approvals_append_only`, `trg_question_versions_state_machine`). Manual SQL manipulation breaks the cryptographic hash chain and fails view-level approval checks. |
 | **Untrusted Cloud / S3 Admin** | Access to MinIO object storage buckets | All question diagram images and attachments are encrypted before upload. |
-| **Malicious Examiner** | Legitimate credentials for authoring questions | Strict isolation via CASL guards: examiners can only read/edit their own questions. Once submitted, questions become immutable. Authoring a revision creates a new draft version (`v2`, `v3`) with mandatory change justification. |
-| **Malicious Reviewer / Moderator** | Assigned review or moderation duties | Reviewers operate under double-blind isolation (cannot view author identity; author sees only "Reviewer A/B"). Reviewers must blind-solve before answer keys are unlocked. Authors can never review or moderate their own questions. The same user cannot act as both reviewer and moderator on the same version. |
-| **Malicious Administrator** | Legitimate credentials for syllabus, policy, and user management | Rigid role boundaries: `ADMIN` and `AUDITOR` are strictly barred from content decryption endpoints (`/questions/:id/content`, `/review/assignments/:id`) returning HTTP 403 Forbidden. Approval policies require two distinct administrators (`proposerId !== approverId`). |
-| **Compromised Microservice / Network Exfiltration** | Malicious injection or compromise of the originality service | The `originality-service` container is attached strictly to a Docker bridge network configured with `internal: true`, with zero outbound internet routing. The service cannot communicate with external search engines, public LLMs, or unauthorized hosts. |
+| **Malicious Examiner / Sybil Collusion** | Legitimate credentials for authoring questions or attempting to dominate a paper | Strict isolation via CASL guards: examiners can only read/edit their own questions. Once submitted, questions become immutable. Authoring a revision creates a new draft version (`v2`, `v3`) with mandatory change justification. Two-admin examiner selection, credential verification, and CP-SAT author share caps (`examinerShareCapPercent`) bound single-examiner exposure. |
+| **Prompt Injection / Compromised AI** | Adversarial LaTeX/text in stems attempting to hijack AI intake or exfiltrate bank data | `ai-gateway` enforces prompt-defense framing, strict `MOCK`/`LOCAL`-only mode (`HOSTED` providers removed), token caps, rate limits, concurrency caps, and an admin kill switch. Requires 3/3 unanimous blind-solve agreement (`min_key_agreement = 3`). |
+| **Malicious Administrator** | Legitimate credentials for syllabus, policy, and user management | Rigid role boundaries: `ADMIN` and `AUDITOR` are strictly barred from content decryption endpoints (`/questions/:id/content`) returning HTTP 403 Forbidden. Policies, AI calibration approvals, examiner selections, and paper generation requests require two distinct administrators (`proposerId !== approverId`). |
+| **Compromised Microservice / Network Exfiltration** | Malicious injection or compromise of internal Python/AI services | `originality-service`, `ai-gateway`, and `paper-selector` containers are attached strictly to a Docker bridge network configured with `internal: true` (`internal_net`), with zero outbound internet routing. They cannot communicate with external search engines, public LLMs, or unauthorized hosts. |
 | **Network Eavesdropper** | Man-in-the-middle on network traffic | Session cookies are configured as `httpOnly`, `Secure`, `SameSite=Strict`. API requests enforce TLS, Helmet CSP headers, and anti-CSRF token verification (`X-CSRF-Token`). Step-up TOTP MFA is required for all irreversible approval signatures. |
 
 ---
@@ -137,7 +137,7 @@ Step 3 introduces dual tamper-evident audit architectures:
 
 ### 5.3 External Witness Trust Model (Design B)
 - **Why the Witness is Required**: In an in-database hash chain, an insider holding database administrator credentials and the Ed25519 signing key can silently rewrite the entire table from genesis and regenerate all signatures (Tamper Scenario 5), or truncate recent entries (Tamper Scenario 4).
-- **Witness Role**: The External Witness is an independent, append-only service that countersigns committed Merkle tree roots. It verifies monotonic tree size progression ($S_{t+1} \ge S_t$) and raises an immediate \`409 Conflict\` alert upon receiving a contradictory root for a previously witnessed tree size.
+- **Witness Role**: The External Witness is an independent, append-only service that countersigns committed Merkle tree roots. It verifies monotonic tree size progression ($S_{t+1} \ge S_t$) and raises an immediate `409 Conflict` alert upon receiving a contradictory root for a previously witnessed tree size.
 - **Honest Limitation**: If an attacker compromises both the database server AND the witness service storage, history can be altered. Therefore, the witness service must run under separate administrative control (e.g. by the Auditor).
 
 ### 5.4 Honest Scope of Tamper-Evidence
@@ -146,9 +146,9 @@ It is critical to be transparent about what cryptographic audit trails can and c
 | Threat Category | Can Audit Layer Detect / Prevent? | Mechanism & Limitation |
 |-----------------|----------------------------------|------------------------|
 | **Past Event Mutation** | **DETECTS** | SHA-256 forward-chaining and digital signatures break immediately upon any field alteration. |
-| **Middle Event Deletion** | **DETECTS** | Forward \`prev_hash\` link is severed. |
-| **Log Tail Truncation** | **DETECTS** | Witness records higher \`treeSize\`; inclusion proof fails. |
-| **Ciphertext Bitrot / Tampering** | **DETECTS** | Write-time \`ciphertext_sha256\` binding detects mismatch without decrypting. |
+| **Middle Event Deletion** | **DETECTS** | Forward `prev_hash` link is severed. |
+| **Log Tail Truncation** | **DETECTS** | Witness records higher `treeSize`; inclusion proof fails. |
+| **Ciphertext Bitrot / Tampering** | **DETECTS** | Write-time `ciphertext_sha256` binding detects mismatch without decrypting. |
 | **Single-Org Compromise (Fabric)** | **DETECTS & MITIGATES** | Fabric requires majority (2 of 3) endorsement; 1 compromised peer cannot commit false state. |
 | **Two-Org Collusion (Fabric)** | **CANNOT DETECT** | If 2 of 3 orgs collude, 2-of-3 endorsement quorum is satisfied. Consensus cannot defeat majority collusion. |
 | **Content Exfiltration / Screen Capture** | **CANNOT PREVENT** | Audit logs record accesses *ex-post*. A log can never prevent an authorized examiner from taking a photo of their monitor. |
@@ -256,7 +256,21 @@ Step 4 and Step 5 protect examination papers during on-the-fly automated generat
 
 
 
-## Honest Limits of the Redesigned AI-Intake Architecture
+---
+
+## 8. AI-Intake Isolation, Calibration Gate & Share Caps
+
+### 8.1 Zero-Hosted-AI & Network Isolation
+- **No Cloud LLM Providers**: All hosted/cloud LLM adapters (`HOSTED` mode) are removed. `apps/ai-gateway` only permits `MOCK` (deterministic offline testing) or `LOCAL` (on-premise OpenAI-compatible inference such as Ollama) on `internal_net`.
+- **Network Guard & Kill Switch**: `apps/ai-gateway/src/network-guard.ts` validates that configured local endpoints resolve only to internal/private hosts, while `AI_KILL_SWITCH`, `AI_MONTHLY_TOKEN_BUDGET`, `AI_PER_REQUEST_TOKEN_CAP`, `AI_RATE_LIMIT_GLOBAL_PER_MIN`, `AI_RATE_LIMIT_EXAM_PER_MIN`, and `AI_MAX_CONCURRENCY` bound resource abuse.
+- **Prompt Injection Defense**: `apps/ai-gateway/src/prompt-defense.ts` isolates untrusted question stems/options from system instructions and enforces strict structured output parsing.
+
+### 8.2 Two-Admin Calibration & Readiness Gates
+- **Calibration Gate**: Before an exam can accept AI-reviewed questions, an administrator must import a calibration report (`POST /ai/calibration/import`) and a second distinct administrator must approve it (`POST /ai/calibration/:id/approve`).
+- **Readiness Gate**: Exam generation and intake readiness checks (`packages/shared`) enforce minimum distinct verified examiners, subject coverage, and bank size targets before paper generation can proceed.
+- **Author Share Caps**: `apps/paper-selector` (CP-SAT) enforces per-examiner section and paper share caps (`examinerShareCapPercent`, default 5%) so compromising a single examiner cannot expose a majority of any examination paper.
+
+### 8.3 Honest Limits of the Redesigned AI-Intake Architecture
 
 1. **AI as the Sole Quality Gate**: Removing human `REVIEWER` and `MODERATOR` roles means the local AI model is now the only automated quality gate after originality screening. It can approve a mathematically or factually wrong question if the model shares the author's misconception.
 2. **Unanimous Agreement Reduces but Does Not Eliminate Risk**: Requiring `min_key_agreement = 3` (unanimous across 3 blind solves) filters out random/unstable model errors, not systematic model blind spots.
