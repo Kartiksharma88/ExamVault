@@ -26,6 +26,36 @@ import {
 
 import { AdminExaminersPage } from './AdminExaminersPage';
 
+interface ExaminerProfileSummary {
+  id: string;
+  userId: string;
+  fullName: string;
+  phone?: string;
+  institution: string;
+  designation: string;
+  highestDegree: string;
+  highestField: string;
+  highestInstitution: string;
+  highestYear: number;
+  yearsExperience: number;
+  subjectsOfExpertise: string[];
+  priorExperience?: string | null;
+  coachingAffiliation: boolean;
+  coachingDetails?: string | null;
+  status: 'EMAIL_UNVERIFIED' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+  rejectionReason?: string | null;
+  quarantined: boolean;
+  verifiedAt?: string | null;
+  documents?: {
+    id: string;
+    docType: string;
+    originalFilename: string;
+    mimeType: string;
+    sizeBytes: number;
+    createdAt: string;
+  }[];
+}
+
 interface UserItem {
   id: string;
   email: string;
@@ -33,6 +63,13 @@ interface UserItem {
   role: string;
   mfaEnabled: boolean;
   createdAt: string;
+  examinerProfile?: ExaminerProfileSummary | null;
+  activeAssignments?: {
+    id: string;
+    examId: string;
+    subjectId: string;
+    status: string;
+  }[];
   userSubjectExpertise?: {
     subjectId: string;
     subject: {
@@ -96,6 +133,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // Subject assignment modal state
   const [editingSubjectUser, setEditingSubjectUser] = useState<UserItem | null>(null);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
+
+  // Examiner details & approval modal state
+  const [selectedExaminerUser, setSelectedExaminerUser] = useState<UserItem | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [examinerActionLoading, setExaminerActionLoading] = useState(false);
 
   // Syllabus state
   const [exams, setExams] = useState<ExamItem[]>([]);
@@ -163,6 +206,43 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         type: 'error',
         text: err.message || 'Failed to update subject specialization.',
       });
+    }
+  };
+
+  const handleOpenExaminerDetails = (user: UserItem) => {
+    setSelectedExaminerUser(user);
+    setShowRejectBox(false);
+    setRejectReasonInput('');
+  };
+
+  const handleVerifyExaminer = async (profileId: string, decision: 'VERIFY' | 'REJECT') => {
+    const reason =
+      decision === 'VERIFY'
+        ? 'Verified credentials, qualification, and conflict check by Administrator.'
+        : rejectReasonInput.trim();
+    if (!reason) {
+      setUserMsg({ type: 'error', text: 'Please provide a reason for rejection.' });
+      return;
+    }
+    setExaminerActionLoading(true);
+    try {
+      await apiRequest(`/examiners/profiles/${profileId}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, reason }),
+      });
+      setUserMsg({
+        type: 'success',
+        text:
+          decision === 'VERIFY'
+            ? 'Examiner approved & verified. Assign subjects to enable question authoring.'
+            : 'Examiner application rejected.',
+      });
+      setSelectedExaminerUser(null);
+      fetchUsers(true);
+    } catch (err: any) {
+      setUserMsg({ type: 'error', text: err.message || 'Verification action failed.' });
+    } finally {
+      setExaminerActionLoading(false);
     }
   };
 
@@ -666,6 +746,233 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </ModalPortal>
           )}
 
+          {/* Examiner Details & Approval Modal */}
+          {selectedExaminerUser && (
+            <ModalPortal>
+              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+                <div className="bg-white rounded-2xl w-full max-w-xl p-6 border border-slate-200 shadow-2xl space-y-4">
+                  <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {selectedExaminerUser.examinerProfile?.fullName || selectedExaminerUser.name}
+                        </h3>
+                        {selectedExaminerUser.examinerProfile ? (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              selectedExaminerUser.examinerProfile.status === 'VERIFIED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : selectedExaminerUser.examinerProfile.status === 'REJECTED'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {selectedExaminerUser.examinerProfile.status === 'VERIFIED'
+                              ? 'Approved'
+                              : selectedExaminerUser.examinerProfile.status === 'REJECTED'
+                              ? 'Rejected'
+                              : selectedExaminerUser.examinerProfile.status === 'SUBMITTED'
+                              ? 'Pending Review'
+                              : 'Email Unverified'}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                            Admin Enrolled
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-mono text-slate-500 mt-0.5">{selectedExaminerUser.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExaminerUser(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {selectedExaminerUser.examinerProfile ? (
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Institution & Role</span>
+                        <p className="font-semibold text-slate-900 mt-1">{selectedExaminerUser.examinerProfile.designation}</p>
+                        <p className="text-slate-600">{selectedExaminerUser.examinerProfile.institution}</p>
+                        {selectedExaminerUser.examinerProfile.phone && (
+                          <p className="text-slate-500 font-mono text-[11px] mt-1">{selectedExaminerUser.examinerProfile.phone}</p>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Qualification & Experience</span>
+                        <p className="font-semibold text-slate-900 mt-1">
+                          {selectedExaminerUser.examinerProfile.highestDegree} in {selectedExaminerUser.examinerProfile.highestField}
+                        </p>
+                        <p className="text-slate-600">
+                          {selectedExaminerUser.examinerProfile.highestInstitution} ({selectedExaminerUser.examinerProfile.highestYear})
+                        </p>
+                        <p className="text-slate-700 font-semibold mt-1">
+                          {selectedExaminerUser.examinerProfile.yearsExperience} years experience
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Claimed Specialization</span>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {(selectedExaminerUser.examinerProfile.subjectsOfExpertise || []).map((code) => (
+                            <span key={code} className="px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+                              {code}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Conflict of Interest</span>
+                        {selectedExaminerUser.examinerProfile.coachingAffiliation ? (
+                          <div className="mt-1 text-red-700 font-semibold">
+                            Coaching Affiliation Declared
+                            {selectedExaminerUser.examinerProfile.coachingDetails && (
+                              <p className="font-normal text-[11px] text-red-600 mt-0.5">
+                                {selectedExaminerUser.examinerProfile.coachingDetails}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-emerald-700 font-medium">No coaching affiliation</p>
+                        )}
+                      </div>
+                      {selectedExaminerUser.examinerProfile.priorExperience && (
+                        <div className="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Prior Paper-Setting Experience</span>
+                          <p className="text-slate-700 mt-1">{selectedExaminerUser.examinerProfile.priorExperience}</p>
+                        </div>
+                      )}
+                      <div className="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">Uploaded Certificates (PDF)</span>
+                        {selectedExaminerUser.examinerProfile.documents && selectedExaminerUser.examinerProfile.documents.length > 0 ? (
+                          <div className="flex flex-wrap gap-2 mt-1.5">
+                            {selectedExaminerUser.examinerProfile.documents.map((doc) => (
+                              <button
+                                key={doc.id}
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    const tokRes: any = await apiRequest(`/examiners/documents/${doc.id}/token`);
+                                    const apiBase = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
+                                    const url = `${apiBase.replace(/\/+$/, '')}/examiners/documents/${doc.id}/download?token=${encodeURIComponent(tokRes.data.token)}`;
+                                    window.open(url, '_blank', 'noopener,noreferrer');
+                                  } catch (err: any) {
+                                    setUserMsg({ type: 'error', text: err?.message || 'Unable to open PDF document' });
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-red-50 text-slate-800 hover:text-red-700 border border-slate-300 hover:border-red-300 text-xs font-semibold transition-colors"
+                              >
+                                <span>
+                                  {doc.docType === 'QUALIFICATION_PROOF'
+                                    ? 'Qualification Certificate (PDF)'
+                                    : doc.docType === 'EXPERIENCE_PROOF'
+                                    ? 'Experience Certificate (PDF)'
+                                    : 'Identity Proof'}
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-normal">
+                                  ({Math.max(1, Math.round(doc.sizeBytes / 1024))} KB)
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-slate-400 italic mt-1">No PDF certificates uploaded.</p>
+                        )}
+                      </div>
+                      {selectedExaminerUser.examinerProfile.status === 'REJECTED' && selectedExaminerUser.examinerProfile.rejectionReason && (
+                        <div className="col-span-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800">
+                          <span className="font-semibold">Rejection Reason: </span>
+                          {selectedExaminerUser.examinerProfile.rejectionReason}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                      This examiner was created directly by an administrator and does not have a self-registration application profile.
+                    </div>
+                  )}
+
+                  {showRejectBox && selectedExaminerUser.examinerProfile && (
+                    <div className="space-y-2 pt-1">
+                      <label className="block text-xs font-semibold text-slate-700">Rejection Reason *</label>
+                      <textarea
+                        rows={2}
+                        value={rejectReasonInput}
+                        onChange={(e) => setRejectReasonInput(e.target.value)}
+                        placeholder="Enter reason for rejecting this examiner application..."
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowRejectBox(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={examinerActionLoading}
+                          onClick={() => handleVerifyExaminer(selectedExaminerUser.examinerProfile!.id, 'REJECT')}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+                        >
+                          {examinerActionLoading ? 'Rejecting...' : 'Confirm Reject'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div className="flex items-center gap-2">
+                      {selectedExaminerUser.examinerProfile?.status === 'SUBMITTED' && !showRejectBox && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={examinerActionLoading}
+                            onClick={() => handleVerifyExaminer(selectedExaminerUser.examinerProfile!.id, 'VERIFY')}
+                            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                          >
+                            {examinerActionLoading ? 'Approving...' : 'Approve Examiner'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowRejectBox(true)}
+                            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      {(!selectedExaminerUser.examinerProfile || selectedExaminerUser.examinerProfile.status === 'VERIFIED') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const u = selectedExaminerUser;
+                            setSelectedExaminerUser(null);
+                            handleOpenSubjectModal(u);
+                          }}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+                        >
+                          Select & Assign Subjects
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExaminerUser(null)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </ModalPortal>
+          )}
+
           {/* User List Table */}
           {usersLoading ? (
             <LoadingState
@@ -693,13 +1000,53 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <tbody className="divide-y divide-slate-100">
                 {users
                   .filter((u) => u.role !== 'AI_SERVICE' && u.role !== 'AI_APPROVER' && u.role !== 'CUSTODIAN')
-                  .map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{u.name}</td>
+                  .map((u) => {
+                  const prof = u.examinerProfile;
+                  const isExaminer = u.role === 'EXAMINER';
+                  const isApproved = !prof || (prof.status === 'VERIFIED' && (u.activeAssignments?.length || 0) > 0);
+                  return (
+                  <tr
+                    key={u.id}
+                    onClick={isExaminer ? () => handleOpenExaminerDetails(u) : undefined}
+                    className={`hover:bg-slate-50/80 transition-colors ${isExaminer ? 'cursor-pointer' : ''}`}
+                  >
+                    <td className="px-5 py-3.5">
+                      <div className="font-bold text-slate-900 flex items-center gap-2">
+                        <span>{u.name}</span>
+                        {isExaminer && prof && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                              prof.status === 'VERIFIED'
+                                ? isApproved
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : prof.status === 'REJECTED'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200'
+                            }`}
+                          >
+                            {prof.status === 'VERIFIED'
+                              ? isApproved
+                                ? 'Selected'
+                                : 'Verified'
+                              : prof.status === 'REJECTED'
+                              ? 'Rejected'
+                              : prof.status === 'SUBMITTED'
+                              ? 'Pending Review'
+                              : 'Unverified'}
+                          </span>
+                        )}
+                      </div>
+                      {prof && (
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {prof.highestDegree} {prof.highestField} • {prof.yearsExperience} yrs exp • {prof.institution}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 font-mono text-slate-600">{u.email}</td>
                     <td className="px-5 py-3.5">
                       <span
-                        className={`font-semibold px-2 py-0.5 rounded text-[10px] ${
+                        className={`font-semibold px-2 py-0.5 rounded text-[10px] whitespace-nowrap ${
                           u.role === 'ADMIN'
                             ? 'bg-slate-100 text-slate-800 border border-slate-200'
                             : u.role === 'AUDITOR'
@@ -719,9 +1066,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             u.userSubjectExpertise.map((e) => (
                               <span
                                 key={e.subjectId}
-                                className="px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200"
+                                className="px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-blue-50 text-blue-800 border border-blue-200 whitespace-nowrap"
                               >
                                 {e.subject.code} — {e.subject.name}
+                              </span>
+                            ))
+                          ) : prof?.subjectsOfExpertise?.length ? (
+                            prof.subjectsOfExpertise.map((code) => (
+                              <span
+                                key={code}
+                                className="px-2 py-0.5 rounded-md font-mono text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap"
+                                title="Claimed specialization (not yet assigned)"
+                              >
+                                {code} (Specialization)
                               </span>
                             ))
                           ) : (
@@ -734,32 +1091,43 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </td>
                     <td className="px-5 py-3.5">
                       {u.mfaEnabled ? (
-                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium inline-flex items-center space-x-1">
+                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Active</span>
+                          <span>MFA Active</span>
                         </span>
                       ) : (
-                        <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium">
-                          Pending MFA Setup
+                        <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          <span>Pending MFA Setup</span>
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-slate-500">{formatDate(u.createdAt)}</td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap">{formatDate(u.createdAt)}</td>
+                    <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                       {u.role === 'EXAMINER' && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSubjectModal(u)}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-red-700 bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 rounded-lg transition-colors"
-                        >
-                          {u.userSubjectExpertise && u.userSubjectExpertise.length > 0
-                            ? 'Edit Subjects'
-                            : 'Assign Subjects'}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenExaminerDetails(u)}
+                            className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            Details
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSubjectModal(u)}
+                            className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:text-red-700 bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 rounded-lg transition-colors whitespace-nowrap"
+                          >
+                            {u.userSubjectExpertise && u.userSubjectExpertise.length > 0
+                              ? 'Edit Subjects'
+                              : 'Assign Subjects'}
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 </tbody>
               </table>
             </div>
@@ -1017,73 +1385,58 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       {/* Question Bank & Workflow Governance Tab */}
       {activeTab === 'workflow' && (
-        <div className="space-y-6">
-          {/* Security Boundaries & Role Policy Card */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
-            <div className="flex items-center space-x-3 mb-5 pb-4 border-b border-slate-100">
-              <div className="p-2.5 rounded-xl bg-red-50 text-red-700 border border-red-200 shrink-0">
-                <ShieldAlert className="w-5 h-5" />
+        <div className="space-y-4">
+          {/* Compact Governance Summary */}
+          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center space-x-2">
+                <ShieldAlert className="w-4 h-4 text-red-600" />
+                <h2 className="text-sm font-bold text-slate-900">Administrative Governance</h2>
               </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h2 className="text-base font-bold text-slate-900 tracking-tight">
-                    Administrative Governance & Cryptographic Separation of Duties
-                  </h2>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold">
-                    Protocol Invariant
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Administrative role controls workflow lifecycle and syllabus metadata while strictly constrained by zero-knowledge protocol invariants.
-                </p>
-              </div>
+              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold">
+                Protocol Invariant
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 hover:border-slate-300 transition-colors">
-                <div className="flex items-center space-x-2 text-red-700 font-bold mb-1.5">
-                  <EyeOff className="w-4 h-4 text-red-600" />
-                  <span>Zero Content Exposure</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="bg-slate-50/80 rounded-xl px-3.5 py-2.5 border border-slate-200/80 flex items-start gap-2.5">
+                <EyeOff className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-slate-900">Zero Content Exposure</div>
+                  <p className="text-slate-600 text-[11px]">Admins cannot decrypt stems, options, or answer keys.</p>
                 </div>
-                <p className="text-slate-600 leading-relaxed text-[11px]">
-                  The admin <strong className="text-slate-900 font-semibold">cannot read</strong> question text, options, or answer keys. All stems and solutions are envelope-encrypted with AES-256-GCM. Attempting decryption returns HTTP 403.
-                </p>
               </div>
 
-              <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 hover:border-slate-300 transition-colors">
-                <div className="flex items-center space-x-2 text-slate-900 font-bold mb-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Immutable Append-Only Ledger</span>
+              <div className="bg-slate-50/80 rounded-xl px-3.5 py-2.5 border border-slate-200/80 flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-slate-900">Immutable Ledger</div>
+                  <p className="text-slate-600 text-[11px]">Audit logs are append-only and cannot be edited or deleted.</p>
                 </div>
-                <p className="text-slate-600 leading-relaxed text-[11px]">
-                  The admin <strong className="text-slate-900 font-semibold">cannot edit or delete</strong> audit ledger rows. PostgreSQL triggers and Hyperledger Fabric block anchoring enforce append-only immutability.
-                </p>
               </div>
 
-              <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 hover:border-slate-300 transition-colors">
-                <div className="flex items-center space-x-2 text-slate-900 font-bold mb-1.5">
-                  <Lock className="w-4 h-4 text-slate-700" />
-                  <span>Multi-Party Consensus</span>
+              <div className="bg-slate-50/80 rounded-xl px-3.5 py-2.5 border border-slate-200/80 flex items-start gap-2.5">
+                <Lock className="w-4 h-4 text-slate-700 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-slate-900">Multi-Party Consensus</div>
+                  <p className="text-slate-600 text-[11px]">Approvals require independent review and signatures.</p>
                 </div>
-                <p className="text-slate-600 leading-relaxed text-[11px]">
-                  The admin <strong className="text-slate-900 font-semibold">cannot approve changes alone</strong>. Questions require double-blind independent review and cryptographic moderator signature verification.
-                </p>
               </div>
             </div>
           </div>
 
           {/* Issue Tracer & Auditor Support Card */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <div className="flex items-center space-x-2">
                   <Search className="w-4 h-4 text-slate-700" />
                   <h3 className="text-sm font-bold text-slate-900">
-                    Auditor Support & Lifecycle Issue Tracer
+                    Auditor Support &amp; Issue Tracer
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Answer the auditor's query <span className="font-semibold text-slate-700">"What is this ID?"</span> or trace users involved when an alert fires — without decrypting or exposing question content.
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Trace question IDs and involved users without exposing encrypted content.
                 </p>
               </div>
 

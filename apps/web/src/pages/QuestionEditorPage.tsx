@@ -7,6 +7,7 @@ import { OriginalityPanel } from '../components/OriginalityPanel';
 import { JustificationModal } from '../components/JustificationModal';
 import { SmartMathField } from '../components/SmartMathField';
 import { AiFormulaAssistantPanel } from '../components/AiFormulaAssistantPanel';
+import { ModalPortal } from '../components/ModalPortal';
 
 import {
   Save,
@@ -115,6 +116,20 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
   const [userSpecialization, setUserSpecialization] = useState<string[]>([]);
   const [showJustificationModal, setShowJustificationModal] = useState(false);
   const [flaggedCitation, setFlaggedCitation] = useState<any>(null);
+  const [showAiCheckModal, setShowAiCheckModal] = useState(false);
+  const [aiCheckLoading, setAiCheckLoading] = useState(false);
+  const [aiCheckPassed, setAiCheckPassed] = useState(false);
+  const [aiFailCount, setAiFailCount] = useState(0);
+  const [aiCheckResult, setAiCheckResult] = useState<{
+    isCorrect: boolean;
+    verdict: string;
+    explanation: string;
+    suggestedAnswer?: string;
+    issues: string[];
+    source: string;
+    modelId?: string;
+  } | null>(null);
+  const [aiCheckError, setAiCheckError] = useState<string | null>(null);
 
 
   // Global Ctrl+I / Cmd+I shortcut to toggle AI Symbol & Formula Help
@@ -336,6 +351,50 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
     return { content, answerKey, metadata };
   };
 
+  // Pre-submit AI verification handler
+  const handleCheckWithAi = async () => {
+    if (!stem.trim()) {
+      alert('Question stem is required before checking with AI.');
+      return;
+    }
+    if (!subjectId) {
+      alert('Please select a subject before checking with AI.');
+      return;
+    }
+    const payload = buildPayload();
+    const subjectName = subjects.find((s) => s.id === subjectId)?.name || 'Science';
+
+    setShowAiCheckModal(true);
+    setAiCheckLoading(true);
+    setAiCheckError(null);
+    setAiCheckResult(null);
+
+    try {
+      const res = await apiRequest<{ success: boolean; data: any }>('/ai/check-draft', {
+        method: 'POST',
+        body: JSON.stringify({
+          subjectName,
+          questionType,
+          stem: payload.content.stem,
+          options: payload.content.options || [],
+          answerKey: payload.answerKey,
+          solution: payload.content.solution,
+        }),
+      });
+      const result = res.data;
+      setAiCheckResult(result);
+      if (result?.isCorrect) {
+        setAiCheckPassed(true);
+      } else {
+        setAiFailCount((c) => c + 1);
+      }
+    } catch (err: any) {
+      setAiCheckError(err?.message || 'AI check failed');
+    } finally {
+      setAiCheckLoading(false);
+    }
+  };
+
   // Save handler
   const handleSave = async (submitDirectly: boolean, explicitJustification?: string) => {
     if (!stem.trim()) {
@@ -449,12 +508,28 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
 
           <button
             type="button"
+            disabled={saving || aiCheckLoading}
+            onClick={handleCheckWithAi}
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-all flex items-center space-x-1.5 disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{aiCheckLoading ? 'Checking with AI...' : 'Check with AI'}</span>
+          </button>
+
+          <button
+            type="button"
             disabled={saving}
             onClick={() => handleSave(true)}
             className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-xs transition-all flex items-center space-x-1.5 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
-            <span>{isEditing && existingStatus === 'SUBMITTED' ? 'Submit New Version' : 'Submit Question'}</span>
+            <span>
+              {isEditing && existingStatus === 'SUBMITTED'
+                ? 'Submit New Version'
+                : !aiCheckPassed && aiFailCount >= 2
+                ? 'Submit Anyway'
+                : 'Submit Question'}
+            </span>
           </button>
         </div>
       </div>
@@ -1020,13 +1095,115 @@ export const QuestionEditorPage: React.FC<QuestionEditorPageProps> = ({
         </div>
       </div>
       {showJustificationModal && (
-        <JustificationModal
-          citation={flaggedCitation}
-          onSubmit={async (justificationText) => {
-            await handleSave(true, justificationText);
-          }}
-          onClose={() => setShowJustificationModal(false)}
-        />
+        <ModalPortal>
+          <JustificationModal
+            citation={flaggedCitation}
+            onSubmit={async (justificationText) => {
+              await handleSave(true, justificationText);
+            }}
+            onClose={() => setShowJustificationModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showAiCheckModal && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl w-full max-w-md p-6 border border-slate-200 shadow-2xl space-y-4">
+              <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">AI Question Verification</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Checking scientific accuracy, options, and answer key before submission.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAiCheckModal(false)}
+                  className="text-slate-400 hover:text-slate-700 text-xs font-semibold px-2 py-1"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {aiCheckLoading && (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-3">
+                  <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>Analyzing question stem, options, and answer key with AI...</span>
+                </div>
+              )}
+
+              {aiCheckError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                  {aiCheckError}
+                </div>
+              )}
+
+              {aiCheckResult && !aiCheckLoading && (
+                <div
+                  className={`p-4 rounded-xl border text-xs space-y-2 ${
+                    aiCheckResult.isCorrect
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm">
+                      {aiCheckResult.isCorrect ? 'AI Verdict: Looks Correct' : 'AI Verdict: Needs Attention'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/80 border border-current/20">
+                      {aiCheckResult.source === 'LOCAL_AI' ? aiCheckResult.modelId || 'Local AI' : 'Structural Check'}
+                    </span>
+                  </div>
+                  <p className="leading-relaxed">{aiCheckResult.explanation}</p>
+                  {aiCheckResult.suggestedAnswer && !aiCheckResult.isCorrect && (
+                    <p className="font-semibold">Suggested Answer: {aiCheckResult.suggestedAnswer}</p>
+                  )}
+                  {aiCheckResult.issues && aiCheckResult.issues.length > 0 && (
+                    <ul className="list-disc pl-4 space-y-0.5">
+                      {aiCheckResult.issues.map((iss, i) => (
+                        <li key={i}>{iss}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {!aiCheckResult.isCorrect && aiFailCount === 1 && (
+                    <p className="text-[11px] font-medium pt-1 border-t border-amber-200/80">
+                      Please review and edit your question. If you re-check and are certain your question is right, you will be allowed to submit it.
+                    </p>
+                  )}
+                  {!aiCheckResult.isCorrect && aiFailCount >= 2 && (
+                    <p className="text-[11px] font-medium pt-1 border-t border-amber-200/80">
+                      AI still flagged an issue, but since you have re-checked, you may edit again or submit anyway if you are certain it is correct.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAiCheckModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                >
+                  {aiCheckResult?.isCorrect ? 'Keep Editing' : 'Back to Edit Question'}
+                </button>
+                {!aiCheckLoading && (aiCheckResult?.isCorrect || (!aiCheckResult?.isCorrect && aiFailCount >= 2)) && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setShowAiCheckModal(false);
+                      await handleSave(true);
+                    }}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-xs disabled:opacity-50"
+                  >
+                    {aiCheckResult?.isCorrect ? 'Submit Question' : 'Submit Anyway'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
 
       {authoringMode === 'ai' && (

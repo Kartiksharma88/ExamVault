@@ -63,6 +63,27 @@ export class QuestionsService {
   async create(input: CreateQuestionInput, authorId: string) {
     const { content, answerKey, metadata } = input;
 
+    // Enforce verified, non-quarantined examiner profile when profile exists
+    const profile = await this.prisma.examinerProfile.findUnique({
+      where: { userId: authorId },
+      select: { status: true, quarantined: true, rejectionReason: true },
+    });
+    if (profile) {
+      if (profile.quarantined) {
+        throw new ForbiddenException('Your examiner account is currently quarantined by administration.');
+      }
+      if (profile.status === 'REJECTED') {
+        throw new ForbiddenException(
+          `Your examiner application was rejected by admin${profile.rejectionReason ? `: ${profile.rejectionReason}` : '.'}`,
+        );
+      }
+      if (profile.status !== 'VERIFIED') {
+        throw new ForbiddenException(
+          'Your examiner application is still in progress and awaiting admin verification.',
+        );
+      }
+    }
+
     // Section 3.3: Examiner must have an ACTIVE assignment within validity window for this subject
     const now = new Date();
     const activeAssignment = await this.prisma.examinerAssignment.findFirst({
@@ -76,13 +97,13 @@ export class QuestionsService {
     });
     if (!activeAssignment) {
       throw new ForbiddenException(
-        'No ACTIVE examiner assignment within validity window for this subject',
+        'No ACTIVE examiner assignment within validity window for this subject. Please await admin selection.',
       );
     }
 
-    // Enforce author subject category specialization
+    // Enforce author subject category specialization (only against active subjects)
     const authorExpertise = await this.prisma.userSubjectExpertise.findMany({
-      where: { userId: authorId },
+      where: { userId: authorId, subject: { isActive: true } },
       include: { subject: true },
     });
     if (authorExpertise.length > 0) {
@@ -103,13 +124,27 @@ export class QuestionsService {
       where: { id: metadata.subjectId },
     });
 
-    // Generate human-readable ID and increment sequence atomically
-    const updatedSubject = await this.prisma.subject.update({
-      where: { id: subject.id },
-      data: { nextSeq: { increment: 1 } },
-    });
-    const seqNo = updatedSubject.nextSeq - 1;
-    const humanId = `EV-${subject.code}-${String(seqNo).padStart(6, '0')}`;
+    // Generate unique human-readable ID and increment sequence atomically
+    let humanId = '';
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const updatedSubject = await this.prisma.subject.update({
+        where: { id: subject.id },
+        data: { nextSeq: { increment: 1 } },
+      });
+      const seqNo = updatedSubject.nextSeq - 1;
+      const candidate = `EV-${subject.code}-${String(seqNo).padStart(6, '0')}`;
+      const exists = await this.prisma.question.findUnique({
+        where: { humanId: candidate },
+        select: { id: true },
+      });
+      if (!exists) {
+        humanId = candidate;
+        break;
+      }
+    }
+    if (!humanId) {
+      humanId = `EV-${subject.code}-${Date.now().toString(36).toUpperCase()}`;
+    }
 
     // Create question record
     const question = await this.prisma.question.create({

@@ -150,6 +150,22 @@ export class AiController {
     return { success: true, data };
   }
 
+  @Post('check-draft')
+  @Roles('EXAMINER')
+  @ApiOperation({ summary: 'AI verification check on an unsaved examiner question draft' })
+  async checkDraft(@Body() body: any) {
+    const data = await this.authorAssist.checkDraft(body || {});
+    return { success: true, data };
+  }
+
+  @Post('check-question/:questionId')
+  @Roles('EXAMINER')
+  @ApiOperation({ summary: 'AI verification check on an examiner’s own question' })
+  async checkQuestion(@Param('questionId') questionId: string, @Req() req: Request) {
+    const data = await this.authorAssist.checkQuestion(questionId, req.userId!);
+    return { success: true, data };
+  }
+
   @Get('calibration')
   @Roles('ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'List AI calibration reports and gate status' })

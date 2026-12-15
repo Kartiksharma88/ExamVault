@@ -172,7 +172,7 @@ export class ExaminersService {
   async register(
     input: ExaminerRegisterInput,
     ipAddress?: string,
-  ): Promise<{ success: boolean; message: string; _devVerificationToken?: string }> {
+  ): Promise<{ success: boolean; message: string; profileId?: string; uploadToken?: string; _devVerificationToken?: string }> {
     const parsed = ExaminerRegisterSchema.parse(input);
     const normalizedEmail = parsed.email.trim().toLowerCase();
 
@@ -203,7 +203,8 @@ export class ExaminersService {
           name: parsed.fullName.trim(),
           passwordHash,
           role: 'EXAMINER',
-          mustSetupMfa: true,
+          mfaEnabled: true,
+          mustSetupMfa: false,
           isActive: true,
         },
       });
@@ -272,8 +273,47 @@ export class ExaminersService {
 
     return {
       ...genericResponse,
+      profileId: created.profile.id,
+      uploadToken: this.createRegistrationUploadToken(created.profile.id),
       ...(process.env.NODE_ENV !== 'production' ? { _devVerificationToken: rawToken } : {}),
     };
+  }
+
+  private getUploadSecret(): string {
+    return this.config.get<string>('SESSION_SECRET') || this.config.get<string>('MASTER_KEY') || 'examvault-reg-upload-secret';
+  }
+
+  private createRegistrationUploadToken(profileId: string): string {
+    const exp = Date.now() + 15 * 60_000;
+    const payload = `${profileId}.${exp}`;
+    const sig = crypto.createHmac('sha256', this.getUploadSecret()).update(payload).digest('hex');
+    return `${payload}.${sig}`;
+  }
+
+  private verifyRegistrationUploadToken(profileId: string, token: string): boolean {
+    if (!token) return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [tokProfileId, expStr, sig] = parts;
+    if (tokProfileId !== profileId) return false;
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || Date.now() > exp) return false;
+    const expected = crypto.createHmac('sha256', this.getUploadSecret()).update(`${tokProfileId}.${expStr}`).digest('hex');
+    return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+  }
+
+  async uploadDocumentWithRegistrationToken(
+    profileId: string,
+    docType: 'QUALIFICATION_PROOF' | 'EXPERIENCE_PROOF' | 'IDENTITY_PROOF',
+    file: { originalname: string; buffer: Buffer; size: number },
+    token: string,
+  ) {
+    if (!this.verifyRegistrationUploadToken(profileId, token)) {
+      throw new ForbiddenException('Invalid or expired registration document upload token');
+    }
+    const profile = await this.prisma.examinerProfile.findUnique({ where: { id: profileId } });
+    if (!profile) throw new NotFoundException('Examiner profile not found');
+    return this.uploadDocument(profile.userId, docType, file);
   }
 
   async verifyEmail(rawToken: string) {
@@ -319,21 +359,71 @@ export class ExaminersService {
   }
 
   async getMyStatus(userId: string) {
-    const profile = await this.prisma.examinerProfile.findUnique({
-      where: { userId },
-      include: { documents: true, consents: true },
-    });
+    const now = new Date();
+    const [profile, assignments] = await Promise.all([
+      this.prisma.examinerProfile.findUnique({
+        where: { userId },
+        include: { documents: true, consents: true },
+      }),
+      this.prisma.examinerAssignment.findMany({
+        where: {
+          examinerId: userId,
+          status: 'ACTIVE',
+          validFrom: { lte: now },
+          validTo: { gte: now },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const subjectIds = [...new Set(assignments.map((a) => a.subjectId))];
+    const subjects = subjectIds.length
+      ? await this.prisma.subject.findMany({
+          where: { id: { in: subjectIds }, isActive: true },
+          select: { id: true, code: true, name: true },
+        })
+      : [];
+    const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+    const activeAssignments = assignments
+      .filter((a) => subjectMap.has(a.subjectId))
+      .map((a) => ({
+        id: a.id,
+        examId: a.examId,
+        subjectId: a.subjectId,
+        subject: subjectMap.get(a.subjectId)!,
+        validFrom: a.validFrom,
+        validTo: a.validTo,
+      }));
+
     if (!profile) {
-      return { registered: false, status: null };
+      return {
+        registered: false,
+        status: null,
+        activeAssignments,
+        canAuthorQuestions: activeAssignments.length > 0,
+      };
     }
+
     return {
       registered: true,
       profileId: profile.id,
+      fullName: profile.fullName,
+      institution: profile.institution,
+      designation: profile.designation,
+      highestDegree: profile.highestDegree,
+      highestField: profile.highestField,
+      yearsExperience: profile.yearsExperience,
+      subjectsOfExpertise: profile.subjectsOfExpertise,
       status: profile.status,
       rejectionReason: profile.rejectionReason,
       quarantined: profile.quarantined,
       emailVerifiedAt: profile.emailVerifiedAt,
       verifiedAt: profile.verifiedAt,
+      activeAssignments,
+      canAuthorQuestions:
+        profile.status === 'VERIFIED' &&
+        !profile.quarantined &&
+        activeAssignments.length > 0,
       documents: profile.documents
         .filter((d) => !d.deletedAt)
         .map((d) => ({
@@ -348,10 +438,10 @@ export class ExaminersService {
 
   async uploadDocument(
     userId: string,
-    docType: 'QUALIFICATION_PROOF' | 'IDENTITY_PROOF',
+    docType: 'QUALIFICATION_PROOF' | 'EXPERIENCE_PROOF' | 'IDENTITY_PROOF',
     file: { originalname: string; buffer: Buffer; size: number },
   ) {
-    if (!['QUALIFICATION_PROOF', 'IDENTITY_PROOF'].includes(docType)) {
+    if (!['QUALIFICATION_PROOF', 'EXPERIENCE_PROOF', 'IDENTITY_PROOF'].includes(docType)) {
       throw new BadRequestException('Invalid document type');
     }
     if (!file || !file.buffer || file.buffer.length === 0) {

@@ -327,7 +327,7 @@ export const LoginPage: React.FC = () => {
             <p className="text-[11px] text-slate-400 text-center mb-2 font-medium">
               Demo Credentials
             </p>
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => fillQuickCreds('admin@examvault.local', 'Admin@ExamVault2024!')}

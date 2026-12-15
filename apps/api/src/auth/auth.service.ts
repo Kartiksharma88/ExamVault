@@ -139,13 +139,21 @@ export class AuthService {
       data: { loginAttempts: 0, lockedUntil: null },
     });
 
-    // Create session
+    // Mandatory 2FA for all users on every login
+    if (!user.mfaEnabled || user.mustSetupMfa) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { mfaEnabled: true, mustSetupMfa: false },
+      });
+    }
+
+    // Create session (always requires 2FA verification)
     const csrfToken = crypto.randomBytes(32).toString('hex');
     const session = await this.prisma.session.create({
       data: {
         userId: user.id,
         csrfToken,
-        mfaVerified: !user.mfaEnabled, // If MFA not set up yet, mark as verified
+        mfaVerified: false,
         expiresAt: new Date(Date.now() + this.sessionMaxAge),
         userAgent,
         ipAddress,
@@ -157,14 +165,14 @@ export class AuthService {
       action: 'LOGIN_SUCCESS',
       targetType: 'session',
       targetId: session.id,
-      metadata: { mfaRequired: user.mfaEnabled },
+      metadata: { mfaRequired: true },
     });
 
     return {
       sessionId: session.id,
       csrfToken,
-      requireMfa: user.mfaEnabled,
-      mustSetupMfa: user.mustSetupMfa,
+      requireMfa: true,
+      mustSetupMfa: false,
     };
   }
 

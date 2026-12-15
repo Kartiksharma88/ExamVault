@@ -3,6 +3,7 @@ import {
   apiRequest } from '../lib/api-client';
 import { formatDate } from '../lib/utils';
 import { LoadingState } from '../components/LoadingState';
+import { ModalPortal } from '../components/ModalPortal';
 import {
   PlusCircle,
   Search,
@@ -68,6 +69,29 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [aiPromptQuestionId, setAiPromptQuestionId] = useState<string | null>(null);
+  const [aiCheckLoading, setAiCheckLoading] = useState(false);
+  const [aiCheckResult, setAiCheckResult] = useState<any>(null);
+  const [aiCheckError, setAiCheckError] = useState<string | null>(null);
+  const [examinerStatus, setExaminerStatus] = useState<{
+    registered: boolean;
+    status: 'EMAIL_UNVERIFIED' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED' | null;
+    rejectionReason?: string | null;
+    quarantined?: boolean;
+    canAuthorQuestions?: boolean;
+    activeAssignments?: { id: string; subject: { id: string; code: string; name: string } }[];
+  } | null>(null);
+
+  const fetchExaminerStatus = async () => {
+    try {
+      const res = await apiRequest<{ success: boolean; data: any }>('/examiners/me/status', {
+        bypassCache: true,
+      });
+      setExaminerStatus(res.data || null);
+    } catch {
+      // Non-blocking fallback
+    }
+  };
 
   const fetchQuestions = async (bypass = false) => {
     if (!questions.length) {
@@ -92,6 +116,7 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
 
   useEffect(() => {
     fetchQuestions();
+    fetchExaminerStatus();
   }, [statusFilter]);
 
   const handleSubmitQuestion = async (id: string, e: React.MouseEvent) => {
@@ -103,6 +128,9 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
     try {
       await apiRequest(`/questions/${id}/submit`, { method: 'PATCH' });
       await fetchQuestions();
+      setAiPromptQuestionId(id);
+      setAiCheckResult(null);
+      setAiCheckError(null);
     } catch (err: any) {
       alert(err.message || 'Submission failed');
     } finally {
@@ -173,13 +201,78 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
           </button>
           <button
             onClick={onCreateNew}
-            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-red-600 hover:bg-red-700 shadow-sm hover:shadow transition-all"
+            disabled={examinerStatus ? !examinerStatus.canAuthorQuestions : false}
+            title={
+              examinerStatus && !examinerStatus.canAuthorQuestions
+                ? 'Only admin-approved and subject-assigned examiners can add questions'
+                : undefined
+            }
+            className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-red-600 hover:bg-red-700 shadow-sm hover:shadow transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <PlusCircle className="w-4 h-4" />
             <span>New Question</span>
           </button>
         </div>
       </div>
+
+      {/* Admin Approval & Selection Status Banner */}
+      {examinerStatus && (
+        <div
+          className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            examinerStatus.quarantined || examinerStatus.status === 'REJECTED'
+              ? 'bg-red-50 border-red-200 text-red-900'
+              : examinerStatus.canAuthorQuestions
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider">
+                {examinerStatus.quarantined
+                  ? 'Account Quarantined by Admin'
+                  : examinerStatus.status === 'REJECTED'
+                  ? 'Rejected by Admin'
+                  : examinerStatus.canAuthorQuestions
+                  ? 'Approved by Admin'
+                  : 'Approval In Progress'}
+              </span>
+              {examinerStatus.status && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white/80 border border-current/20">
+                  {examinerStatus.status}
+                </span>
+              )}
+            </div>
+            <p className="text-xs opacity-90">
+              {examinerStatus.quarantined
+                ? 'Your authoring privileges have been suspended by administration.'
+                : examinerStatus.status === 'REJECTED'
+                ? `Your examiner application was rejected by administration.${
+                    examinerStatus.rejectionReason ? ` Reason: ${examinerStatus.rejectionReason}` : ''
+                  }`
+                : examinerStatus.canAuthorQuestions
+                ? 'You are approved and selected to author and submit questions for your assigned subjects.'
+                : examinerStatus.status === 'EMAIL_UNVERIFIED'
+                ? 'Your registration is in progress. Please verify your email so administrators can review your profile.'
+                : examinerStatus.status === 'SUBMITTED'
+                ? 'Your application is in progress and under admin review. You can add questions once approved and assigned subjects.'
+                : 'Your profile is verified and awaiting admin subject selection before you can add questions.'}
+            </p>
+          </div>
+          {examinerStatus.activeAssignments && examinerStatus.activeAssignments.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {examinerStatus.activeAssignments.map((a) => (
+                <span
+                  key={a.id}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-white text-emerald-800 border border-emerald-200"
+                >
+                  {a.subject.code} — {a.subject.name}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -403,16 +496,32 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
                   )}
 
                   {isSubmitted && (
-                    <button
-                      type="button"
-                      disabled={actionLoading === q.id}
-                      onClick={(e) => handleWithdrawQuestion(q.id, e)}
-                      title="Withdraw Question"
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-red-700 border border-red-200 transition-colors flex items-center space-x-1"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Withdraw</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAiPromptQuestionId(q.id);
+                          setAiCheckResult(null);
+                          setAiCheckError(null);
+                        }}
+                        title="Verify question & answer key with AI"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors flex items-center space-x-1"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Check with AI</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoading === q.id}
+                        onClick={(e) => handleWithdrawQuestion(q.id, e)}
+                        title="Withdraw Question"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-red-700 border border-red-200 transition-colors flex items-center space-x-1"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Withdraw</span>
+                      </button>
+                    </>
                   )}
 
                   <div className="text-slate-400 group-hover:text-slate-700 p-1">
@@ -423,6 +532,104 @@ export const ExaminerDashboard: React.FC<ExaminerDashboardProps> = ({
             );
           })}
         </div>
+      )}
+
+      {aiPromptQuestionId && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">AI Question Verification</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Would you like to check this question &amp; answer key with AI?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAiPromptQuestionId(null)}
+                className="text-slate-400 hover:text-slate-700 text-xs font-semibold px-2 py-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            {aiCheckError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                {aiCheckError}
+              </div>
+            )}
+
+            {aiCheckResult ? (
+              <div
+                className={`p-4 rounded-xl border text-xs space-y-2 ${
+                  aiCheckResult.isCorrect
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm">
+                    {aiCheckResult.isCorrect ? 'AI Verdict: Looks Correct' : 'AI Verdict: Needs Attention'}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/80 border border-current/20">
+                    {aiCheckResult.source === 'LOCAL_AI' ? aiCheckResult.modelId || 'Local AI' : 'Structural Check'}
+                  </span>
+                </div>
+                <p className="leading-relaxed">{aiCheckResult.explanation}</p>
+                {aiCheckResult.suggestedAnswer && (
+                  <p className="font-semibold">Suggested Answer: {aiCheckResult.suggestedAnswer}</p>
+                )}
+                {aiCheckResult.issues && aiCheckResult.issues.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {aiCheckResult.issues.map((iss: string, i: number) => (
+                      <li key={i}>{iss}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                Click <strong>Check with AI</strong> to verify scientific accuracy, option clarity, and the answer key.
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setAiPromptQuestionId(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
+              >
+                {aiCheckResult ? 'Close' : 'No, Thanks'}
+              </button>
+              {!aiCheckResult && (
+                <button
+                  type="button"
+                  disabled={aiCheckLoading}
+                  onClick={async () => {
+                    setAiCheckLoading(true);
+                    setAiCheckError(null);
+                    try {
+                      const res = await apiRequest<{ success: boolean; data: any }>(
+                        `/ai/check-question/${aiPromptQuestionId}`,
+                        { method: 'POST' },
+                      );
+                      setAiCheckResult(res.data);
+                    } catch (err: any) {
+                      setAiCheckError(err?.message || 'AI check failed');
+                    } finally {
+                      setAiCheckLoading(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-xs disabled:opacity-50"
+                >
+                  {aiCheckLoading ? 'Checking with AI...' : 'Check with AI'}
+                </button>
+              )}
+            </div>
+          </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

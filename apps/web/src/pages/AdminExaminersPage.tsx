@@ -185,7 +185,11 @@ export const AdminExaminersPage: React.FC = () => {
                         onClick={() => handleViewDoc(d.id)}
                         className="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100"
                       >
-                        {d.docType === 'QUALIFICATION_PROOF' ? 'Qual' : 'ID'}
+                        {d.docType === 'QUALIFICATION_PROOF'
+                          ? 'Qualification PDF'
+                          : d.docType === 'EXPERIENCE_PROOF'
+                          ? 'Experience PDF'
+                          : 'ID Proof'}
                       </button>
                     ))}
                   </td>

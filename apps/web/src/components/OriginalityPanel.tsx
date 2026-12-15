@@ -91,12 +91,12 @@ export const OriginalityPanel: React.FC<OriginalityPanelProps> = ({
       setLastCheckedStem(stem.trim());
       setCheckerUnavailable(false);
 
-      // Check if highest match is past-paper HIGH/EXACT
+      // Check if highest match is past-paper HIGH/EXACT; clear otherwise so stale matches never linger
       const topPastPaper = res.data?.matches?.find(
         (m) => m.sourceType === 'PAST_PAPER' && (m.riskLevel === 'HIGH' || m.riskLevel === 'EXACT'),
       );
-      if (topPastPaper && onJustificationNeeded) {
-        onJustificationNeeded(topPastPaper.citation);
+      if (onJustificationNeeded) {
+        onJustificationNeeded(topPastPaper ? topPastPaper.citation : null);
       }
     } catch (err: any) {
       if (err.status === 429) {
@@ -117,6 +117,7 @@ export const OriginalityPanel: React.FC<OriginalityPanelProps> = ({
     }
 
     if (!stem.trim() || stem.trim().length < 15) {
+      if (onJustificationNeeded) onJustificationNeeded(null);
       return;
     }
 

@@ -86,6 +86,70 @@ const MainLayout: React.FC = () => {
     }
   }, [user?.id, user?.role]);
 
+  // Disable copy, paste, cut, and insert (keyboard + mouse) across the Examiner Portal
+  useEffect(() => {
+    if (user?.role !== 'EXAMINER') return;
+
+    const blockClipboardEvent = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    const blockBeforeInput = (e: InputEvent) => {
+      if (
+        e.inputType === 'insertFromPaste' ||
+        e.inputType === 'insertFromDrop' ||
+        e.inputType === 'insertFromYank'
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    const blockMiddleMousePaste = (e: MouseEvent) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    const blockClipboardShortcuts = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const hasCtrlOrMeta = e.ctrlKey || e.metaKey;
+      const isCopyPasteCut = hasCtrlOrMeta && (key === 'c' || key === 'v' || key === 'x');
+      const isCtrlInsert = e.ctrlKey && e.key === 'Insert';
+      const isShiftInsert = e.shiftKey && e.key === 'Insert';
+      const isShiftDelete = e.shiftKey && e.key === 'Delete';
+
+      if (isCopyPasteCut || isCtrlInsert || isShiftInsert || isShiftDelete) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    document.addEventListener('copy', blockClipboardEvent, true);
+    document.addEventListener('cut', blockClipboardEvent, true);
+    document.addEventListener('paste', blockClipboardEvent, true);
+    document.addEventListener('drop', blockClipboardEvent, true);
+    document.addEventListener('dragstart', blockClipboardEvent, true);
+    document.addEventListener('contextmenu', blockClipboardEvent, true);
+    document.addEventListener('beforeinput', blockBeforeInput as EventListener, true);
+    document.addEventListener('auxclick', blockMiddleMousePaste, true);
+    document.addEventListener('keydown', blockClipboardShortcuts, true);
+
+    return () => {
+      document.removeEventListener('copy', blockClipboardEvent, true);
+      document.removeEventListener('cut', blockClipboardEvent, true);
+      document.removeEventListener('paste', blockClipboardEvent, true);
+      document.removeEventListener('drop', blockClipboardEvent, true);
+      document.removeEventListener('dragstart', blockClipboardEvent, true);
+      document.removeEventListener('contextmenu', blockClipboardEvent, true);
+      document.removeEventListener('beforeinput', blockBeforeInput as EventListener, true);
+      document.removeEventListener('auxclick', blockMiddleMousePaste, true);
+      document.removeEventListener('keydown', blockClipboardShortcuts, true);
+    };
+  }, [user?.role]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f8fafc] flex flex-col items-center justify-center space-y-4">

@@ -46,6 +46,28 @@ export class ExaminersController {
     return { success: true, data };
   }
 
+  @Public()
+  @Post('register-documents/:profileId/:docType')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: DEFAULT_MAX_DOCUMENT_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload qualification or experience PDF during registration' })
+  async uploadRegistrationDocument(
+    @Param('profileId') profileId: string,
+    @Param('docType') docType: 'QUALIFICATION_PROOF' | 'EXPERIENCE_PROOF' | 'IDENTITY_PROOF',
+    @UploadedFile() file: { originalname: string; buffer: Buffer; size: number },
+    @Query('token') queryToken?: string,
+    @Req() req?: Request,
+  ) {
+    if (!file) throw new BadRequestException('File is required');
+    const token = queryToken || (req?.headers['x-upload-token'] as string) || '';
+    const data = await this.examiners.uploadDocumentWithRegistrationToken(profileId, docType, file, token);
+    return { success: true, data };
+  }
+
   @Get('me/status')
   @Roles('EXAMINER')
   @SkipMfa()
@@ -66,7 +88,7 @@ export class ExaminersController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload qualification or identity proof (PDF/JPEG/PNG, max 5MB)' })
   async uploadDocument(
-    @Param('docType') docType: 'QUALIFICATION_PROOF' | 'IDENTITY_PROOF',
+    @Param('docType') docType: 'QUALIFICATION_PROOF' | 'EXPERIENCE_PROOF' | 'IDENTITY_PROOF',
     @UploadedFile() file: { originalname: string; buffer: Buffer; size: number },
     @Req() req: Request,
   ) {
