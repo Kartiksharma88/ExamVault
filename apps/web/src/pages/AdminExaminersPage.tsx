@@ -11,6 +11,7 @@ export const AdminExaminersPage: React.FC = () => {
   const [selSubjectId, setSelSubjectId] = useState('');
   const [selExaminerId, setSelExaminerId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -141,6 +142,30 @@ export const AdminExaminersPage: React.FC = () => {
       {error && <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">{error}</div>}
       {actionMsg && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">{actionMsg}</div>}
 
+      {/* Subject-wise Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { code: '', label: 'All Subjects' },
+          { code: 'PHY', label: 'Physics Examiners' },
+          { code: 'CHE', label: 'Chemistry Examiners' },
+          { code: 'BOT', label: 'Botany Examiners' },
+          { code: 'ZOO', label: 'Zoology Examiners' },
+        ].map((tab) => (
+          <button
+            key={tab.code || 'ALL'}
+            type="button"
+            onClick={() => setSubjectFilter(tab.code)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              subjectFilter === tab.code
+                ? 'bg-red-600 text-white border-red-600'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="p-6 text-center text-xs text-slate-500">Loading examiners...</div>
       ) : profiles.length === 0 ? (
@@ -151,6 +176,7 @@ export const AdminExaminersPage: React.FC = () => {
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
               <tr>
                 <th className="p-3">Name & Institution</th>
+                <th className="p-3">Subject</th>
                 <th className="p-3">Qualification & Exp</th>
                 <th className="p-3">Submitted Questions</th>
                 <th className="p-3">Conflict Flag</th>
@@ -160,11 +186,29 @@ export const AdminExaminersPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {profiles.map((p) => (
+              {[...profiles]
+                .filter((p) => {
+                  if (!subjectFilter) return true;
+                  const specs: string[] = Array.isArray(p.subjectsOfExpertise) ? p.subjectsOfExpertise : [];
+                  return specs.some((s) => s.toUpperCase() === subjectFilter);
+                })
+                .sort((a, b) => {
+                  const sa = (Array.isArray(a.subjectsOfExpertise) ? a.subjectsOfExpertise[0] : '') || '';
+                  const sb = (Array.isArray(b.subjectsOfExpertise) ? b.subjectsOfExpertise[0] : '') || '';
+                  return sa.localeCompare(sb) || (a.fullName || '').localeCompare(b.fullName || '');
+                })
+                .map((p) => (
                 <tr key={p.id}>
                   <td className="p-3">
                     <div className="font-semibold text-slate-900">{p.fullName}</div>
                     <div className="text-slate-500">{p.designation}, {p.institution}</div>
+                  </td>
+                  <td className="p-3">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-bold text-[11px]">
+                      {Array.isArray(p.subjectsOfExpertise) && p.subjectsOfExpertise.length > 0
+                        ? p.subjectsOfExpertise.join(', ')
+                        : '—'}
+                    </span>
                   </td>
                   <td className="p-3">
                     <div>{p.highestDegree} ({p.highestField})</div>

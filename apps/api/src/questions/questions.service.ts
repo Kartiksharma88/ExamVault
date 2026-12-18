@@ -66,7 +66,7 @@ export class QuestionsService {
     // Enforce verified, non-quarantined examiner profile when profile exists
     const profile = await this.prisma.examinerProfile.findUnique({
       where: { userId: authorId },
-      select: { status: true, quarantined: true, rejectionReason: true },
+      select: { status: true, quarantined: true, rejectionReason: true, subjectsOfExpertise: true },
     });
     if (profile) {
       if (profile.quarantined) {
@@ -101,7 +101,7 @@ export class QuestionsService {
       );
     }
 
-    // Enforce author subject category specialization (only against active subjects)
+    // Enforce single-subject specialization (one examiner -> one subject only)
     const authorExpertise = await this.prisma.userSubjectExpertise.findMany({
       where: { userId: authorId, subject: { isActive: true } },
       include: { subject: true },
@@ -112,6 +112,18 @@ export class QuestionsService {
         const allowedSubjectNames = authorExpertise.map((e) => e.subject.name).join(', ');
         throw new ForbiddenException(
           `Subject category restriction: You are registered as an examiner for ${allowedSubjectNames} only. You cannot submit questions for other subjects.`,
+        );
+      }
+    }
+    if (profile && Array.isArray((profile as any).subjectsOfExpertise) && (profile as any).subjectsOfExpertise.length > 0) {
+      const targetSubject = await this.prisma.subject.findUnique({
+        where: { id: metadata.subjectId },
+        select: { code: true, name: true },
+      });
+      const specs = ((profile as any).subjectsOfExpertise as string[]).map((s) => s.toUpperCase());
+      if (targetSubject && !specs.includes(targetSubject.code.toUpperCase()) && !specs.includes(targetSubject.name.toUpperCase())) {
+        throw new ForbiddenException(
+          `Single-subject restriction: Your specialization is ${specs.join(', ')}. You cannot submit questions for ${targetSubject.name} (${targetSubject.code}).`,
         );
       }
     }
