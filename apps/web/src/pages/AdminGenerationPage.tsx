@@ -46,7 +46,8 @@ export const AdminGenerationPage: React.FC = () => {
   const [formExamId, setFormExamId] = useState<string>('00000000-0000-0000-0000-000000000001');
   const [formBlueprintVersionId, setFormBlueprintVersionId] = useState<string>('');
   const [formSetsCount, setFormSetsCount] = useState<number>(2);
-  const [formSetMode, setFormSetMode] = useState<'SHUFFLED_SAME' | 'DIFFERENT_PER_SET'>('SHUFFLED_SAME');
+  const [formVariantMode, setFormVariantMode] = useState<'NONE' | 'ORDER_SHUFFLE' | 'ORDER_AND_OPTION_SHUFFLE' | 'AI_VARIANTS'>('ORDER_SHUFFLE');
+  const [formBaseAsSetA, setFormBaseAsSetA] = useState<boolean>(true);
   const [answerKeyMfaCode, setAnswerKeyMfaCode] = useState<string>('');
   const [formGnb, setFormGnb] = useState<string>('');
   const [formGna, setFormGna] = useState<string>('');
@@ -195,7 +196,8 @@ export const AdminGenerationPage: React.FC = () => {
           examId: formExamId,
           blueprintVersionId: formBlueprintVersionId,
           setsCount: formSetsCount,
-          setMode: formSetMode,
+          variantMode: formSetsCount === 1 ? 'NONE' : formVariantMode,
+          baseAsSetA: formBaseAsSetA,
           generateNotBefore: new Date(formGnb).toISOString(),
           generateNotAfter: new Date(formGna).toISOString(),
           releaseNotBefore: new Date(formRnb).toISOString(),
@@ -1029,22 +1031,76 @@ export const AdminGenerationPage: React.FC = () => {
                       max="4"
                       required
                       value={formSetsCount}
-                      onChange={(e) => setFormSetsCount(Number(e.target.value))}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setFormSetsCount(n);
+                        if (n === 1) setFormVariantMode('NONE');
+                        else if (formVariantMode === 'NONE') setFormVariantMode('ORDER_SHUFFLE');
+                      }}
                       className="w-full rounded-xl border border-slate-300 p-2.5 text-sm text-slate-900 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Set Question Mode</label>
-                    <select
-                      value={formSetMode}
-                      onChange={(e) => setFormSetMode(e.target.value as 'SHUFFLED_SAME' | 'DIFFERENT_PER_SET')}
-                      className="w-full rounded-xl border border-slate-300 p-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600"
-                    >
-                      <option value="SHUFFLED_SAME">Shuffled Same Questions (Sets A–D share questions in different order)</option>
-                      <option value="DIFFERENT_PER_SET">Different Questions Per Set (Disjoint questions per set)</option>
-                    </select>
-                  </div>
+                  {formSetsCount > 1 && (
+                    <div className="md:col-span-2 space-y-3 rounded-xl border border-slate-200 p-4 bg-slate-50/60">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">Set Variants</span>
+                        <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formBaseAsSetA}
+                            onChange={(e) => setFormBaseAsSetA(e.target.checked)}
+                            className="rounded border-slate-300"
+                          />
+                          Use base paper as Set A
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setFormVariantMode('ORDER_SHUFFLE')}
+                          className={`text-left p-3 rounded-xl border transition ${
+                            formVariantMode === 'ORDER_SHUFFLE'
+                              ? 'border-red-600 bg-white ring-1 ring-red-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-900">Option 1: Order Shuffle</div>
+                          <p className="text-[11px] text-slate-600 mt-1">
+                            Same questions and same option order; only the question order differs per set.
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormVariantMode('ORDER_AND_OPTION_SHUFFLE')}
+                          className={`text-left p-3 rounded-xl border transition ${
+                            formVariantMode === 'ORDER_AND_OPTION_SHUFFLE'
+                              ? 'border-red-600 bg-white ring-1 ring-red-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-900">Option 2: Order &amp; Option Shuffle</div>
+                          <p className="text-[11px] text-slate-600 mt-1">
+                            Same questions; the question order AND the option order differ per set.
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormVariantMode('AI_VARIANTS')}
+                          className={`text-left p-3 rounded-xl border transition ${
+                            formVariantMode === 'AI_VARIANTS'
+                              ? 'border-red-600 bg-white ring-1 ring-red-600'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-900">Option 3: AI Variants (Local)</div>
+                          <p className="text-[11px] text-slate-600 mt-1">
+                            The local AI creates similar versions of each question (changed values or options); each is verified several times. The AI model will see the complete paper content, and generation takes longer.
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Export Profile</label>
@@ -1169,7 +1225,12 @@ export const AdminGenerationPage: React.FC = () => {
                               {r.status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900">{r.setsCount} <span className="text-[10px] font-normal text-slate-500">({r.setMode === 'DIFFERENT_PER_SET' ? 'Different / Set' : 'Shuffled Same'})</span></td>
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            {r.setsCount}{' '}
+                            <span className="text-[10px] font-normal text-slate-500">
+                              ({r.variantMode || 'NONE'}{r.baseAsSetA === false ? ', no base Set A' : ''})
+                            </span>
+                          </td>
                           <td className="px-4 py-3 flex items-center gap-2">
                             {r.status === 'REQUESTED' && r.proposerId !== user?.id && (
                               <button
@@ -1212,6 +1273,20 @@ export const AdminGenerationPage: React.FC = () => {
                     <p className="text-xs text-slate-600 leading-relaxed">
                       Dual-control authorization required to schedule generation.
                     </p>
+                    {(() => {
+                      const targetReq = requests.find((r) => r.id === approveRequestId);
+                      if (!targetReq) return null;
+                      return (
+                        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
+                          <div><strong>Sets:</strong> {targetReq.setsCount}</div>
+                          <div><strong>Variant Mode:</strong> {targetReq.variantMode || 'NONE'}</div>
+                          <div><strong>Base as Set A:</strong> {targetReq.baseAsSetA === false ? 'No' : 'Yes'}</div>
+                          {targetReq.estimatedSeconds != null && (
+                            <div><strong>Estimated Time:</strong> {targetReq.estimatedSeconds}s</div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
