@@ -83,6 +83,14 @@ class CorpusFeedBatchRequest(BaseModel):
 class CorpusDisableRequest(BaseModel):
     corpusId: str
 
+class ComparePairItem(BaseModel):
+    stem: str
+    options: List[str] = Field(default_factory=list)
+
+class ComparePairRequest(BaseModel):
+    a: ComparePairItem
+    b: ComparePairItem
+
 # ── API Endpoints ──────────────────────────────────────────────────
 
 @app.get("/health")
@@ -255,6 +263,13 @@ def clear_index():
     engine.clear()
     logger.info("CLEAR_INDEX in-memory bank store cleared")
     return {"success": True, "totalIndexed": 0}
+
+@app.post("/compare-pair", dependencies=[Depends(verify_service_token)])
+def compare_pair(req: ComparePairRequest):
+    """Internal-only pairwise raw and number-masked similarity for AI variant checks."""
+    res = engine.compare_pair(req.a.model_dump(), req.b.model_dump())
+    logger.info(f"COMPARE_PAIR raw={res['rawSimilarity']} masked={res['maskedSimilarity']}")
+    return res
 
 @app.get("/test/network-isolation")
 def test_network_isolation():

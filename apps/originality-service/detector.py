@@ -750,3 +750,35 @@ class OriginalityEngine:
             if trigram in t_shingles:
                 spans.append({'start': i, 'end': i + 3, 'text': f'{q_words[i]} {q_words[i+1]} {q_words[i+2]}'})
         return spans[:10]
+
+    def compare_pair(self, a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, float]:
+        """Compute raw and number-masked structural similarity between two questions."""
+        from difflib import SequenceMatcher
+
+        stem_a = a.get("stem", "")
+        stem_b = b.get("stem", "")
+        opts_a = " | ".join(a.get("options", []) or [])
+        opts_b = " | ".join(b.get("options", []) or [])
+
+        raw_a = Normalizer.normalize_text(f"{stem_a} {opts_a}".strip(), mask_numbers=False)
+        raw_b = Normalizer.normalize_text(f"{stem_b} {opts_b}".strip(), mask_numbers=False)
+        if raw_a == raw_b:
+            raw_sim = 1.0
+        else:
+            raw_sim = SequenceMatcher(None, raw_a, raw_b).ratio()
+
+        masked_a = Normalizer.normalize_text(stem_a, mask_numbers=True)
+        masked_b = Normalizer.normalize_text(stem_b, mask_numbers=True)
+        if masked_a == masked_b:
+            masked_sim = 1.0
+        else:
+            sh_a = set(Normalizer.get_shingles(masked_a, k=2))
+            sh_b = set(Normalizer.get_shingles(masked_b, k=2))
+            jacc = len(sh_a & sh_b) / max(1, len(sh_a | sh_b)) if (sh_a or sh_b) else 0.0
+            seq = SequenceMatcher(None, masked_a, masked_b).ratio()
+            masked_sim = 0.5 * jacc + 0.5 * seq
+
+        return {
+            "rawSimilarity": round(min(1.0, max(0.0, raw_sim)), 4),
+            "maskedSimilarity": round(min(1.0, max(0.0, masked_sim)), 4),
+        }
