@@ -7,6 +7,7 @@ export * from './csv.utils';
 export * from './crypto.vault';
 export * from './paper-validator';
 export * from './math-assist';
+export * from './set-variants';
 
 export {
   generateCustodianKeyPair,
