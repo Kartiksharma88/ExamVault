@@ -64,6 +64,7 @@ describe('State machine, submission transaction & slot accounting (Milestone f)'
 
     const prisma: any = {
       userSubjectExpertise: { findMany: jest.fn().mockResolvedValue([]) },
+      examinerProfile: { findUnique: jest.fn().mockResolvedValue(null) },
       subject: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'sub-1',

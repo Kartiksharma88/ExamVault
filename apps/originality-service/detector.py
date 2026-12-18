@@ -660,15 +660,15 @@ class OriginalityEngine:
         elif exact_stem:
             overall_score = 1.0
             masked_only = False
+        elif numbers_changed and treat_number_changed_as_duplicate:
+            overall_score = max(0.92, tfidf_score, minhash_score)
+            masked_only = True
         elif stem_containment >= 0.85:
             overall_score = max(0.90, stem_containment)
             masked_only = False
         elif options_reordered and exact_stem:
             overall_score = 0.95
             masked_only = False
-        elif numbers_changed and treat_number_changed_as_duplicate:
-            overall_score = max(0.92, tfidf_score, minhash_score)
-            masked_only = True
         else:
             if stem_score >= 0.85:
                 overall_score = max(stem_score, float(0.50 * stem_score + 0.30 * tfidf_score + 0.20 * minhash_score))

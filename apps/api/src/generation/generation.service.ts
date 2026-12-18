@@ -375,8 +375,14 @@ export class GenerationService {
       proposerId,
     } = input;
 
+    if (setMode === 'SHUFFLED_SAME' && process.env.LEGACY_PERMUTED_SET_MODE_ENABLED !== 'true') {
+      throw new ForbiddenException('FEATURE_DISABLED: Legacy PERMUTED/SHUFFLED_SAME set mode is disabled');
+    }
+    if (setMode === 'DIFFERENT_PER_SET' && process.env.LEGACY_DISTINCT_SET_MODE_ENABLED !== 'true') {
+      throw new ForbiddenException('FEATURE_DISABLED: Legacy DISTINCT/DIFFERENT_PER_SET set mode is disabled');
+    }
     if (setMode !== 'SHUFFLED_SAME' && setMode !== 'DIFFERENT_PER_SET') {
-      throw new BadRequestException('Invalid setMode: must be SHUFFLED_SAME or DIFFERENT_PER_SET');
+      throw new BadRequestException('Invalid setMode');
     }
 
     // Validate time windows: generate_not_before <= generate_not_after <= release_not_before < answer_key_not_before
