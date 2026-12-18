@@ -152,6 +152,7 @@ export const AdminExaminersPage: React.FC = () => {
               <tr>
                 <th className="p-3">Name & Institution</th>
                 <th className="p-3">Qualification & Exp</th>
+                <th className="p-3">Submitted Questions</th>
                 <th className="p-3">Conflict Flag</th>
                 <th className="p-3">Status</th>
                 <th className="p-3">Documents</th>
@@ -168,6 +169,26 @@ export const AdminExaminersPage: React.FC = () => {
                   <td className="p-3">
                     <div>{p.highestDegree} ({p.highestField})</div>
                     <div className="text-slate-500">{p.yearsExperience} yrs</div>
+                  </td>
+                  <td className="p-3">
+                    <div className="font-semibold text-slate-900">
+                      {p.submittedQuestionsTotal ?? 0} total
+                    </div>
+                    {Array.isArray(p.submittedQuestionsBySubject) && p.submittedQuestionsBySubject.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {p.submittedQuestionsBySubject.map((s: any) => (
+                          <span
+                            key={s.subjectId}
+                            className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]"
+                            title={s.name}
+                          >
+                            {s.code}: {s.count}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-slate-400">No submissions</div>
+                    )}
                   </td>
                   <td className="p-3">
                     {p.coachingAffiliation ? (

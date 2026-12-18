@@ -674,7 +674,7 @@ export class ExaminersService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return profiles.filter((p) => {
+    const filtered = profiles.filter((p) => {
       if (filters?.subject) {
         const subs = Array.isArray(p.subjectsOfExpertise) ? (p.subjectsOfExpertise as string[]) : [];
         if (!subs.includes(filters.subject)) return false;
@@ -689,6 +689,61 @@ export class ExaminersService {
         }
       }
       return true;
+    });
+
+    const userIds = Array.from(new Set(filtered.map((p) => p.userId).filter(Boolean)));
+    const countsByUser = new Map<
+      string,
+      { total: number; bySubject: Array<{ subjectId: string; code: string; name: string; count: number }> }
+    >();
+
+    if (userIds.length > 0 && typeof (this.prisma as any).question?.groupBy === 'function') {
+      const grouped: Array<{ authorId: string; subjectId: string; _count: { _all: number } }> =
+        await (this.prisma as any).question.groupBy({
+          by: ['authorId', 'subjectId'],
+          where: {
+            authorId: { in: userIds },
+            versions: {
+              some: {
+                status: { notIn: ['DRAFT', 'WITHDRAWN'] },
+              },
+            },
+          },
+          _count: { _all: true },
+        });
+
+      const subjectIds = Array.from(new Set(grouped.map((g) => g.subjectId)));
+      const subjects =
+        subjectIds.length > 0
+          ? await this.prisma.subject.findMany({
+              where: { id: { in: subjectIds } },
+              select: { id: true, code: true, name: true },
+            })
+          : [];
+      const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+
+      for (const g of grouped) {
+        const entry = countsByUser.get(g.authorId) || { total: 0, bySubject: [] };
+        const cnt = Number(g._count?._all ?? 0);
+        const subj = subjectMap.get(g.subjectId);
+        entry.total += cnt;
+        entry.bySubject.push({
+          subjectId: g.subjectId,
+          code: subj?.code || 'SUB',
+          name: subj?.name || 'Subject',
+          count: cnt,
+        });
+        countsByUser.set(g.authorId, entry);
+      }
+    }
+
+    return filtered.map((p) => {
+      const stats = countsByUser.get(p.userId) || { total: 0, bySubject: [] };
+      return {
+        ...p,
+        submittedQuestionsTotal: stats.total,
+        submittedQuestionsBySubject: stats.bySubject,
+      };
     });
   }
 
