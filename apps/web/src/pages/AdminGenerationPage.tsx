@@ -1130,7 +1130,7 @@ export const AdminGenerationPage: React.FC = () => {
                         >
                           <div className="text-xs font-bold text-slate-900">Option 3: AI Variants (Local)</div>
                           <p className="text-[11px] text-slate-600 mt-1">
-                            The local AI creates similar versions of each question (changed values or options); each is verified several times. The AI model will see the complete paper content, and generation takes longer.
+                            Local AI creates verified similar versions of each question (changed values or options); takes longer.
                           </p>
                         </button>
                       </div>
