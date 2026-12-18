@@ -1,0 +1,3 @@
+mode,papers,failures,failure_rate,mean_pairwise_change_pct,min_pairwise_change_pct,max_pairwise_change_pct,max_single_pos_share_pct,locked_count,linked_blocks_count,avg_order_retries,avg_option_retries
+ORDER_SHUFFLE,1000,0,0,97.63,83.72,100,,0,2,0,0
+ORDER_AND_OPTION_SHUFFLE,1000,0,0,97.7,86.05,100,39.53,2,2,0,0.16

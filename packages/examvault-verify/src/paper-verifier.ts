@@ -17,6 +17,13 @@ export interface PaperVerificationInput {
     }>;
     validationSummary: any;
     serverSignature: string;
+    variant_mode?: string;
+    algorithm_id?: string;
+    algorithm_version?: string;
+    locked_questions_count?: number;
+    linked_blocks_count?: number;
+    option_shuffle_not_applicable_count?: number;
+    set_equivalence_metrics?: any;
   };
   serverPublicKey: string; // Ed25519 SPKI DER in base64 or PEM
   paperHash: string;
@@ -203,6 +210,28 @@ export class PaperVerifier {
         message: seedMatches
           ? 'Revealed PRNG seed and salt correctly hash to public seedCommit'
           : `Seed commitment failed: expected ${input.seedCommit}, computed ${computedCommit}`,
+      });
+    }
+
+    // 8. Set Variant Manifest Integrity (when variant_mode is recorded)
+    const vm = input.publicManifest.variant_mode;
+    if (vm !== undefined) {
+      const validModes = ['NONE', 'ORDER_SHUFFLE', 'ORDER_AND_OPTION_SHUFFLE', 'AI_VARIANTS'];
+      const modeValid = validModes.includes(vm);
+      const countConsistent =
+        (input.publicManifest.setsCount === 1 && vm === 'NONE') ||
+        (input.publicManifest.setsCount > 1 && vm !== 'NONE');
+      const algPresent =
+        vm === 'ORDER_SHUFFLE' || vm === 'ORDER_AND_OPTION_SHUFFLE'
+          ? Boolean(input.publicManifest.algorithm_id && input.publicManifest.algorithm_version)
+          : true;
+      const passed = modeValid && countConsistent && algPresent;
+      checks.push({
+        checkName: 'SET_VARIANT_MANIFEST_INTEGRITY',
+        passed,
+        message: passed
+          ? `Set variant manifest fields valid (mode=${vm}, sets=${input.publicManifest.setsCount})`
+          : `Set variant manifest invalid (mode=${vm}, sets=${input.publicManifest.setsCount}, algPresent=${algPresent})`,
       });
     }
 
