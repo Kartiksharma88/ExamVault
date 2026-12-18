@@ -280,3 +280,21 @@ Step 4 and Step 5 protect examination papers during on-the-fly automated generat
 6. **Examiners Know Their Own Questions**: An examiner always knows the questions they authored; confidentiality depends on examiner selection diversity and quarantine controls.
 7. **Share-Cap Assumptions**: The effectiveness of share caps relies on `target_bank_size` and `distinct_examiners` representing real, independent examiners rather than sybil/sockpuppet accounts.
 8. **System-Signed Approvals**: `ai_intake_approvals` are signed by a dedicated system key (`KeyProvider`) rather than named human reviewer signatures, providing cryptographic integrity of the automated decision inputs rather than individual human accountability.
+
+---
+
+## 9. Set Variant Modes Security & Honest Limits
+
+### 9.1 Controls
+- **Request Immutability**: `variant_mode`, `sets_count`, `base_as_set_a`, and `estimated_seconds` are part of the canonical `request_hash` signed by two admins and enforced immutable by a PostgreSQL `BEFORE UPDATE` trigger (`trg_generation_request_immutable`).
+- **Encrypted Work Area & Crypto-Erase**: `AI_VARIANTS` intermediate variants are encrypted at rest in `variant_work_items` (AES-256-GCM, AAD = `request_id|set_code|position`) and crypto-erased (`WORK_AREA_DESTROYED`) on seal, cancel, or failure.
+- **Blind Verification**: Verification solves (`Step V1`) and equivalence reviews (`Step V2`) never receive the answer key. `ai-gateway` and local model servers have no outbound internet and no published ports; prompts and responses are never logged.
+
+### 9.2 Honest Limits
+1. **AI variants can still be wrong even after multiple checks**: Multi-pass deterministic and blind-solve checks reduce faulty variants, but cannot mathematically prove semantic correctness.
+2. **Verification by the same model shares blind spots**: When generator and verifier share the same model digest (`verification_model_distinct = false`), systematic model misconceptions are not caught.
+3. **Full-paper exposure to local AI**: In `AI_VARIANTS` mode, the local AI model processes the complete paper content (on-premise only, never hosted).
+4. **Uncalibrated AI difficulty and time estimates**: Equivalence difficulty and time deltas are uncalibrated AI estimates, not empirical IRT/CTT parameters.
+5. **Locked questions keep their option order**: Questions flagged `option_order_locked` or matching positional patterns ("All of the above", etc.) keep their option order in `ORDER_AND_OPTION_SHUFFLE`.
+6. **INTEGER questions are unchanged by option shuffling**: `INTEGER` questions have no options and differ only by question position in Option 1 and Option 2.
+7. **Set equivalence is approximate**: `checkSetEquivalence` uses estimated difficulty deltas and estimated solving times, which approximate real candidate performance.

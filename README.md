@@ -211,3 +211,21 @@ pnpm experiment:all
 - [docs/experiments/](docs/experiments/) — Empirical reports for Tamper Matrix, Performance, Failure Injection, and Ops Complexity
 - [docs/verification-report.md](docs/verification-report.md), [docs/calibration-report.md](docs/calibration-report.md) & [docs/leak-exposure-report.md](docs/leak-exposure-report.md) — Verification, calibration, and leak-exposure results
 - [openapi.json](openapi.json) — OpenAPI 3.0 specification
+
+## Set Variant Modes (NONE, ORDER_SHUFFLE, ORDER_AND_OPTION_SHUFFLE, AI_VARIANTS)
+
+- **Option 1 (`ORDER_SHUFFLE`)**: Same questions and same option order; only question order differs per set (HMAC-SHA256 Fisher-Yates with rejection sampling, linked-block preservation, >=70% pairwise change for sections >=10 units).
+- **Option 2 (`ORDER_AND_OPTION_SHUFFLE`)**: Question order AND option order differ per set, respecting shuffle-lock detection ("All of the above", Hindi/transliterated equivalents, `option_order_locked`), `INTEGER` questions, and 40% correct-position balance.
+- **Option 3 (`AI_VARIANTS`)**: Local AI (`ai-gateway`) generates similar variants at the same position, verified by deterministic checks, `comparePair`, blind solves with shuffled options, equivalence review, and set-level equivalence. Requires the variant calibration gate to be `OPEN`.
+
+### Running Calibration & Evaluations Locally (MockProvider / Synthetic)
+```bash
+pnpm variants:calibrate
+pnpm eval:shuffle
+pnpm eval:variants
+```
+
+### Adding a Local Model & Running `variants:calibrate` on a Verified Dataset
+1. Start local Ollama on `http://127.0.0.1:11434` with your pinned model digest (`AI_LOCAL_MODEL_ID`, `AI_LOCAL_MODEL_VERSION`).
+2. Run `pnpm variants:calibrate -- --dataset path/to/verified-dataset.json`.
+3. Import and approve the resulting report with two distinct admins via `POST /ai/variant-calibration/import` and `POST /ai/variant-calibration/:id/approve`.
