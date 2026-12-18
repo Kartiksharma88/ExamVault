@@ -796,20 +796,19 @@ export class GenerationService {
     // 1. Fetch eligible candidates under snapshot
     const eligibleRows: any[] = await this.prisma.$queryRawUnsafe(`
       SELECT
-        version_id,
+        id AS version_id,
         question_id,
-        human_id,
         author_id,
         subject_id,
         topic_id,
         type,
         marks,
-        final_difficulty,
-        final_time_seconds,
+        COALESCE(final_difficulty, difficulty) AS final_difficulty,
+        COALESCE(final_time_seconds, estimated_time) AS final_time_seconds,
         content_commitment
       FROM "eligible_question_versions"
       WHERE subject_id IN (${blueprint.sections.map((s: any) => `'${s.subjectId}'`).join(',')})
-      ORDER BY version_id ASC
+      ORDER BY id ASC
     `);
 
     // 1b. Readiness Gate (Section 4c & 9): check pool size, min examiners, and actual share cap per section
