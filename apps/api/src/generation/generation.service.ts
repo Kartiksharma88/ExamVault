@@ -34,6 +34,18 @@ import {
   reconstructKeyShamir,
   sealShareToCustodian,
   VariantMode,
+  SHUFFLE_ALG_ID,
+  SHUFFLE_ALG_VERSION,
+  computeSetItemId,
+  groupLinkedUnits,
+  flattenUnits,
+  validateSectionShuffleable,
+  generateOrderShuffledSets,
+  generateOptionShuffledSets,
+  validateAssembledSets,
+  AssembledSetQuestion,
+  parseCsvString,
+  remapKeyByOptions,
 } from '@examvault/shared';
 import { canonicalizeJson } from '@examvault/audit-canonical';
 
@@ -1045,9 +1057,28 @@ export class GenerationService {
     const K_paper = crypto.randomBytes(32);
     const K_key = crypto.randomBytes(32);
 
-    // Pseudonym generator
-    const generateItemId = (versionId: string) =>
-      crypto.createHmac('sha256', K_paper).update(versionId).digest('hex').substring(0, 16);
+    const variantMode: VariantMode =
+      ((request as any).variantMode as VariantMode) ||
+      (request.setsCount === 1 ? 'NONE' : 'ORDER_SHUFFLE');
+    const baseAsSetA: boolean = (request as any).baseAsSetA ?? true;
+
+    const variantPolicy = await (this.prisma as any).setVariantPolicy?.findFirst?.({
+      where: { examId: request.examId, isActive: true },
+      orderBy: { version: 'desc' },
+    });
+    const minPosChangePct = Number(variantPolicy?.minPositionChangePercent ?? 70);
+    const maxSinglePosSharePct = Number(variantPolicy?.maxSinglePositionSharePercent ?? 40);
+    const customLockPatterns: string[] = Array.isArray(variantPolicy?.optionLockPatterns)
+      ? variantPolicy.optionLockPatterns
+      : [];
+
+    await this.prisma.paper.update({
+      where: { id: paper.id },
+      data: {
+        variantMode,
+        generationPhase: 'ASSEMBLING',
+      } as any,
+    });
 
     // 6. Assemble CSV Packages (In RAM)
     const plaintextFiles: { name: string; content: string; sha256: string; size: number }[] = [];
@@ -1087,40 +1118,226 @@ export class GenerationService {
       });
     }
 
-    // Assemble per-set CSVs
-    for (const setCode of setCodes) {
-      // Deterministic permutation per set
-      const setBaseIds = setSelectionMap.get(setCode) || selectedVersionIds;
-      const setPermutation = [...setBaseIds].sort((a, b) => {
-        const hashA = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${a}`).digest('hex');
-        const hashB = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${b}`).digest('hex');
-        return hashA.localeCompare(hashB);
+    const extractBaseCorrectKey = (q: any, content: any, ans: any): string => {
+      if (q.type === 'MCQ_SINGLE') {
+        const optIdx = content.options.findIndex((o: any) => o.label === ans.correct);
+        return optIdx >= 0 ? String(optIdx + 1) : String(ans.correct);
+      }
+      if (q.type === 'MCQ_MULTI') {
+        const labels: string[] = Array.isArray(ans.correct) ? ans.correct : [];
+        return labels
+          .map((l) => content.options.findIndex((o: any) => o.label === l) + 1)
+          .filter((n) => n > 0)
+          .sort((a, b) => a - b)
+          .join('|');
+      }
+      return String(ans.correct);
+    };
+
+    const baseVersionIds = setSelectionMap.get(setCodes[0]) || selectedVersionIds;
+    const baseQuestions: AssembledSetQuestion[] = baseVersionIds.map((vId, idx) => {
+      const item = versionContentMap.get(vId);
+      const q = item.version.question;
+      const c = item.content;
+      const cand = candidates.find((cd) => cd.version_id === vId);
+      return {
+        versionId: vId,
+        questionId: q.id,
+        setItemId: computeSetItemId(K_paper, paper.id, setCodes[0], vId, ''),
+        sectionCode: q.subject.code,
+        position: idx + 1,
+        type: q.type,
+        marks: q.marks,
+        negativeMarks: q.negativeMarks,
+        authorHandle: cand?.author_handle,
+        linkGroupId: q.linkGroupId || null,
+        optionOrderLocked: Boolean(q.optionOrderLocked),
+        stem: c.stem,
+        options: Array.isArray(c.options)
+          ? c.options.map((o: any, oi: number) => ({
+              label: o.label || String(oi + 1),
+              text: o.text || '',
+            }))
+          : [],
+        correctKey: extractBaseCorrectKey(q, c, item.answer),
+      };
+    });
+
+    // Shuffling phase for ORDER_SHUFFLE and ORDER_AND_OPTION_SHUFFLE
+    await this.prisma.paper.update({
+      where: { id: paper.id },
+      data: {
+        generationPhase: variantMode === 'AI_VARIANTS' ? 'VARIANTS' : 'SHUFFLING',
+      } as any,
+    });
+
+    const assembledSets: Record<string, AssembledSetQuestion[]> = {};
+    const orderPermsBySet: Record<string, string[]> = {};
+    const optionPermsBySetAndPos: Record<string, Record<number, number[]>> = {};
+    let orderAttemptsUsed = 1;
+    let optionAttemptsUsed = 1;
+
+    if (variantMode === 'NONE' || setCodes.length === 1) {
+      assembledSets[setCodes[0]] = baseQuestions;
+      orderPermsBySet[setCodes[0]] = baseQuestions.map((q) => q.versionId);
+      optionPermsBySetAndPos[setCodes[0]] = {};
+    } else if (variantMode === 'ORDER_SHUFFLE' || variantMode === 'ORDER_AND_OPTION_SHUFFLE') {
+      const sectionUnits: Record<string, ReturnType<typeof groupLinkedUnits>> = {};
+      const sectionsOrdered = Array.from(new Set(baseQuestions.map((q) => q.sectionCode)));
+      for (const secCode of sectionsOrdered) {
+        const secItems = baseQuestions
+          .filter((q) => q.sectionCode === secCode)
+          .map((q) => ({ id: q.versionId, linkGroupId: q.linkGroupId || null }));
+        const units = groupLinkedUnits(secItems);
+        const shufCheck = validateSectionShuffleable(units);
+        if (!shufCheck.shuffleable) {
+          await this.prisma.paper.update({
+            where: { id: paper.id },
+            data: { status: 'FAILED_ERROR', failureReason: shufCheck.reason },
+          });
+          throw new BadRequestException(shufCheck.reason);
+        }
+        sectionUnits[secCode] = units;
+      }
+
+      const orderRes = generateOrderShuffledSets({
+        sectionUnits,
+        setCodes,
+        baseAsSetA,
+        seedHex,
+        minPositionChangePercent: minPosChangePct,
+        maxAttempts: 100,
       });
 
-      const paperRows: PaperCsvRow[] = setPermutation.map((vId, idx) => {
-        const item = versionContentMap.get(vId);
+      if (!orderRes.success) {
+        await this.audit.log({
+          actorId: adminId,
+          action: 'SHUFFLE_RETRY_EXHAUSTED',
+          targetType: 'PAPER',
+          targetId: paper.id,
+          metadata: { variantMode, phase: 'ORDER', errors: orderRes.errors },
+        });
+        await this.prisma.paper.update({
+          where: { id: paper.id },
+          data: { status: 'FAILED_ERROR', failureReason: orderRes.errors.join('; ') },
+        });
+        throw new BadRequestException(orderRes.errors.join('; '));
+      }
+      orderAttemptsUsed = orderRes.attemptsUsed;
+
+      let optionAssignments: Record<string, Record<string, any>> = {};
+      if (variantMode === 'ORDER_AND_OPTION_SHUFFLE') {
+        const optRes = generateOptionShuffledSets({
+          questions: baseQuestions.map((q) => ({
+            id: q.versionId,
+            type: q.type,
+            options: q.options,
+            correctKey: q.correctKey,
+            optionOrderLocked: q.optionOrderLocked,
+          })),
+          setCodes,
+          baseAsSetA,
+          seedHex,
+          maxSinglePositionSharePercent: maxSinglePosSharePct,
+          maxAttempts: 100,
+          customLockPatterns,
+        });
+        if (!optRes.success) {
+          await this.audit.log({
+            actorId: adminId,
+            action: 'SHUFFLE_RETRY_EXHAUSTED',
+            targetType: 'PAPER',
+            targetId: paper.id,
+            metadata: { variantMode, phase: 'OPTION', errors: optRes.errors },
+          });
+          await this.prisma.paper.update({
+            where: { id: paper.id },
+            data: { status: 'FAILED_ERROR', failureReason: optRes.errors.join('; ') },
+          });
+          throw new BadRequestException(optRes.errors.join('; '));
+        }
+        optionAttemptsUsed = optRes.attemptsUsed;
+        optionAssignments = optRes.assignmentsByQuestionId;
+      }
+
+      const baseById = new Map(baseQuestions.map((q) => [q.versionId, q]));
+      for (const setCode of setCodes) {
+        const orderedIds: string[] = [];
+        for (const secCode of sectionsOrdered) {
+          const flat = flattenUnits(orderRes.setOrdersBySection[setCode][secCode]);
+          for (const item of flat) orderedIds.push(item.id);
+        }
+        orderPermsBySet[setCode] = orderedIds;
+        optionPermsBySetAndPos[setCode] = {};
+
+        assembledSets[setCode] = orderedIds.map((vId, idx) => {
+          const bq = baseById.get(vId)!;
+          const optAssign = optionAssignments[vId]?.[setCode];
+          const newOptions = optAssign ? optAssign.shuffledOptions : bq.options;
+          const newKey = optAssign
+            ? optAssign.remappedKey
+            : remapKeyByOptions(bq.type, bq.options, newOptions, bq.correctKey);
+          optionPermsBySetAndPos[setCode][idx + 1] = optAssign?.permutation || [];
+          return {
+            ...bq,
+            position: idx + 1,
+            setItemId: computeSetItemId(K_paper, paper.id, setCode, vId, ''),
+            options: newOptions,
+            correctKey: newKey,
+          };
+        });
+      }
+    }
+
+    // Independent Set Validation (Phase: VALIDATING)
+    await this.prisma.paper.update({
+      where: { id: paper.id },
+      data: { generationPhase: 'VALIDATING' } as any,
+    });
+
+    const setValidation = validateAssembledSets({
+      variantMode,
+      baseAsSetA,
+      minPositionChangePercent: minPosChangePct,
+      maxSinglePositionSharePercent: maxSinglePosSharePct,
+      customLockPatterns,
+      baseQuestions,
+      sets: assembledSets,
+    });
+    if (!setValidation.valid) {
+      await this.prisma.paper.update({
+        where: { id: paper.id },
+        data: { status: 'FAILED_VALIDATION', failureReason: setValidation.errors.join('; ') },
+      });
+      throw new BadRequestException(`Set validation failed: ${setValidation.errors.join('; ')}`);
+    }
+
+    // Assemble per-set CSVs
+    for (const setCode of setCodes) {
+      const setQs = assembledSets[setCode] || baseQuestions;
+      const paperRows: PaperCsvRow[] = setQs.map((sq, idx) => {
+        const item = versionContentMap.get(sq.versionId);
         const q = item.version.question;
-        const c = item.content;
         return {
           paper_id: paper.id,
           set_code: setCode,
           question_no: idx + 1,
-          item_id: generateItemId(vId),
+          item_id: sq.setItemId,
           section_code: q.subject.code,
           section_name: q.subject.name,
           subject: q.subject.name,
           topic: q.topic?.name || '',
-          question_type: q.type,
-          marks: q.marks,
-          negative_marks: q.negativeMarks,
+          question_type: sq.type,
+          marks: sq.marks,
+          negative_marks: sq.negativeMarks,
           language: q.language,
-          stem: c.stem,
-          option_1: c.options?.[0]?.text || '',
-          option_2: c.options?.[1]?.text || '',
-          option_3: c.options?.[2]?.text || '',
-          option_4: c.options?.[3]?.text || '',
-          option_5: c.options?.[4]?.text || '',
-          option_6: c.options?.[5]?.text || '',
+          stem: sq.stem,
+          option_1: sq.options?.[0]?.text || '',
+          option_2: sq.options?.[1]?.text || '',
+          option_3: sq.options?.[2]?.text || '',
+          option_4: sq.options?.[3]?.text || '',
+          option_5: sq.options?.[4]?.text || '',
+          option_6: sq.options?.[5]?.text || '',
           image_files: '',
         };
       });
@@ -1138,46 +1355,22 @@ export class GenerationService {
       });
     }
 
-    // Assemble Answer Key CSV
+    // Assemble Answer Key CSV AFTER transformations
     const answerKeyRows: AnswerKeyCsvRow[] = [];
     for (const setCode of setCodes) {
-      const setBaseIds = setSelectionMap.get(setCode) || selectedVersionIds;
-      const setPermutation = [...setBaseIds].sort((a, b) => {
-        const hashA = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${a}`).digest('hex');
-        const hashB = crypto.createHmac('sha256', seedBytes).update(`${setCode}:${b}`).digest('hex');
-        return hashA.localeCompare(hashB);
-      });
-
-      setPermutation.forEach((vId, idx) => {
-        const item = versionContentMap.get(vId);
-        const q = item.version.question;
-        const ans = item.answer;
-
-        let formattedCorrect = '';
-        if (q.type === 'MCQ_SINGLE') {
-          // Find option index
-          const optIdx = item.content.options.findIndex((o: any) => o.label === ans.correct);
-          formattedCorrect = optIdx >= 0 ? String(optIdx + 1) : ans.correct;
-        } else if (q.type === 'MCQ_MULTI') {
-          const labels: string[] = ans.correct || [];
-          const indices = labels
-            .map((l) => item.content.options.findIndex((o: any) => o.label === l) + 1)
-            .sort((a, b) => a - b);
-          formattedCorrect = indices.join('|');
-        } else {
-          formattedCorrect = String(ans.correct);
-        }
-
+      const setQs = assembledSets[setCode] || baseQuestions;
+      setQs.forEach((sq, idx) => {
+        const item = versionContentMap.get(sq.versionId);
         answerKeyRows.push({
           paper_id: paper.id,
           set_code: setCode,
           question_no: idx + 1,
-          item_id: generateItemId(vId),
-          question_type: q.type,
-          correct_answer: formattedCorrect,
-          marks: q.marks,
-          negative_marks: q.negativeMarks,
-          solution: blueprint.csv.includeSolutions ? ans.solution || '' : '',
+          item_id: sq.setItemId,
+          question_type: sq.type,
+          correct_answer: sq.correctKey,
+          marks: sq.marks,
+          negative_marks: sq.negativeMarks,
+          solution: blueprint.csv.includeSolutions ? item?.answer?.solution || '' : '',
         });
       });
     }
@@ -1194,14 +1387,53 @@ export class GenerationService {
       size: Buffer.byteLength(answerKeyCsv, 'utf-8'),
     });
 
+    // Cross-check parsed CSVs against answer key CSV
+    const parsedKeys = await parseCsvString<AnswerKeyCsvRow>(answerKeyCsv);
+    for (const setCode of setCodes) {
+      const setCsvFile = plaintextFiles.find((f) => f.name === `paper_${paper.id}_set_${setCode}.csv`);
+      if (setCsvFile) {
+        const parsedSetRows = await parseCsvString<PaperCsvRow>(setCsvFile.content);
+        const setKeyRows = parsedKeys.filter((k) => k.set_code === setCode);
+        if (parsedSetRows.length !== setKeyRows.length) {
+          throw new BadRequestException(`Parsed CSV row count mismatch for Set ${setCode}`);
+        }
+      }
+    }
+
+    await this.prisma.paper.update({
+      where: { id: paper.id },
+      data: { generationPhase: 'SEALING' } as any,
+    });
+
     // 7. Sealed Manifest
     const sealedManifestData = {
       paper_id: paper.id,
+      variant_mode: variantMode,
+      base_as_set_a: baseAsSetA,
+      algorithm_id: SHUFFLE_ALG_ID,
+      algorithm_version: SHUFFLE_ALG_VERSION,
+      sets: Object.fromEntries(
+        setCodes.map((sc) => [
+          sc,
+          (assembledSets[sc] || []).map((sq, idx) => ({
+            position: idx + 1,
+            base_version_id: sq.versionId,
+            set_item_id: sq.setItemId,
+            option_permutation: optionPermsBySetAndPos[sc]?.[idx + 1] || [],
+            variant_hash: null,
+            strategy: null,
+            verification_summary: null,
+            fallback: Boolean(sq.isFallback),
+            locked: Boolean(sq.optionOrderLocked),
+            link_group_id: sq.linkGroupId || null,
+          })),
+        ]),
+      ),
       selected_questions: selectedVersionsWithContent.map((v) => ({
         version_id: v.id,
         question_id: v.questionId,
         content_commitment: v.contentCommitment,
-        item_id: generateItemId(v.id),
+        item_id: computeSetItemId(K_paper, paper.id, setCodes[0], v.id, ''),
         difficulty: v.finalDifficulty,
         time_seconds: v.finalTimeSeconds,
       })),
@@ -1298,6 +1530,19 @@ export class GenerationService {
       seed_commit: seedCommit,
       counts_and_totals: validation.summary,
       sets_count: request.setsCount,
+      variant_mode: variantMode,
+      base_as_set_a: baseAsSetA,
+      algorithm_id: SHUFFLE_ALG_ID,
+      algorithm_version: SHUFFLE_ALG_VERSION,
+      locked_questions_count: setValidation.metrics.lockedCount,
+      linked_blocks_count: setValidation.metrics.linkedBlocksCount,
+      option_shuffle_not_applicable_count: setValidation.metrics.notApplicableOptionShuffleCount,
+      order_attempts_used: orderAttemptsUsed,
+      option_attempts_used: optionAttemptsUsed,
+      set_equivalence_metrics: {
+        pairwise_position_changes: setValidation.metrics.pairwiseOrderChanges,
+        max_position_share_by_set: setValidation.metrics.maxPositionShareBySet,
+      },
       files: plaintextFiles.map((f) => ({
         name: f.name,
         sha256: f.sha256,
