@@ -795,11 +795,7 @@ model CustodianGroup {
   description String?  @db.Text
   n           Int
   k           Int
-  aiIntakeStatus      String   @default("NOT_CALIBRATED") @map("ai_intake_status") @db.VarChar(32)
-  activeCalibrationId String?  @map("active_calibration_id") @db.Uuid
-  variantGateStatus   String   @default("NOT_CALIBRATED") @map("variant_gate_status") @db.VarChar(32)
-  activeVariantCalibrationId String? @map("active_variant_calibration_id") @db.Uuid
-  isActive            Boolean  @default(true) @map("is_active")
+  isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
 
   members            CustodianGroupMember[]
