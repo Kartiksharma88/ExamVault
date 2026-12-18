@@ -181,6 +181,31 @@ export const AdminGenerationPage: React.FC = () => {
     setFormAnb(toIso(now + 300 * 60 * 1000));
   }, []);
 
+  // Live auto-sync for generation requests & paper status (no manual refresh needed)
+  useEffect(() => {
+    const hasActivePaper = papers.some((p) =>
+      ['GENERATING', 'HOLD', 'SEALED', 'RELEASING'].includes(p.status),
+    );
+    const shouldPoll =
+      activeSubTab === 'papers' || activeSubTab === 'requests' || hasActivePaper || actionLoading;
+    if (!shouldPoll) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const [reqRes, papersRes] = await Promise.all([
+          apiRequest<any[]>('/generation/requests', { bypassCache: true }).catch(() => null),
+          apiRequest<any[]>('/generation/papers', { bypassCache: true }).catch(() => null),
+        ]);
+        if (reqRes) setRequests(reqRes);
+        if (papersRes) setPapers(papersRes);
+      } catch {
+        // silent background sync
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [activeSubTab, papers, actionLoading]);
+
   // Fetch readiness whenever selected blueprint changes
   useEffect(() => {
     if (selectedBlueprintId) {
@@ -1409,14 +1434,18 @@ export const AdminGenerationPage: React.FC = () => {
                               <h4 className="text-base font-bold text-slate-900 font-mono">Paper {p.id.slice(0, 16)}</h4>
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                                  p.status === 'RELEASED'
+                                  p.status === 'RELEASED' || p.status === 'ANSWER_KEY_RELEASED'
                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    : p.status === 'SEALED'
+                                    : p.status === 'SEALED' || p.status === 'HOLD'
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : p.status.startsWith('FAILED')
+                                    ? 'bg-red-50 text-red-800 border-red-200'
                                     : 'bg-slate-100 text-slate-800 border-slate-200'
                                 }`}
                               >
-                                {p.status}
+                                {p.status === 'GENERATING' && p.generationPhase
+                                  ? `${p.status} · ${p.generationPhase}`
+                                  : p.status}
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 font-mono mt-1">
