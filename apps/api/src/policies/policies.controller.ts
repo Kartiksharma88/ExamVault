@@ -4,18 +4,23 @@ import {
   Post,
   Body,
   Query,
+  Param,
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Roles } from '../auth/auth.guard';
 import { PoliciesService } from './policies.service';
+import { SetVariantPolicyService } from './set-variant-policy.service';
 import { ProposePolicySchema, ApprovePolicySchema } from '@examvault/shared';
 
 @ApiTags('Policies')
 @Controller('policies')
 export class PoliciesController {
-  constructor(private policiesService: PoliciesService) {}
+  constructor(
+    private policiesService: PoliciesService,
+    private setVariantPolicyService: SetVariantPolicyService,
+  ) {}
 
   @Get()
   @Roles('ADMIN', 'AUDITOR')
@@ -56,5 +61,34 @@ export class PoliciesController {
     const parsed = ApprovePolicySchema.parse(body);
     const result = await this.policiesService.approvePolicy(parsed, req.userId!);
     return { success: true, data: result };
+  }
+
+  @Get('set-variants')
+  @Roles('ADMIN', 'AUDITOR')
+  @ApiOperation({ summary: 'List set_variant_policy versions for an exam' })
+  async listSetVariantPolicies(@Query('examId') examId: string) {
+    const active = await this.setVariantPolicyService.getActivePolicy(examId);
+    const history = await this.setVariantPolicyService.listPolicies(examId);
+    return { success: true, data: { active, history } };
+  }
+
+  @Post('set-variants/propose')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Propose a new set_variant_policy version (first ADMIN)' })
+  async proposeSetVariantPolicy(@Body() body: any, @Req() req: Request) {
+    const data = await this.setVariantPolicyService.proposePolicy(body, req.userId!);
+    return { success: true, data };
+  }
+
+  @Post('set-variants/:id/approve')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Approve or reject set_variant_policy (second ADMIN)' })
+  async approveSetVariantPolicy(
+    @Param('id') id: string,
+    @Body() body: { decision: 'APPROVE' | 'REJECT' },
+    @Req() req: Request,
+  ) {
+    const data = await this.setVariantPolicyService.approvePolicy(id, body.decision, req.userId!);
+    return { success: true, data };
   }
 }

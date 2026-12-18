@@ -17,6 +17,7 @@ import { AiReviewService } from './ai-review.service';
 import { AiGenerationService } from './ai-generation.service';
 import { AiAuthorAssistService } from './ai-author-assist.service';
 import { AiCalibrationService } from './ai-calibration.service';
+import { VariantCalibrationService } from './variant-calibration.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AiAuthorAssistSchema,
@@ -34,6 +35,7 @@ export class AiController {
     private readonly generation: AiGenerationService,
     private readonly authorAssist: AiAuthorAssistService,
     private readonly calibration: AiCalibrationService,
+    private readonly variantCalibration: VariantCalibrationService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -192,6 +194,27 @@ export class AiController {
     @Req() req: Request,
   ) {
     const data = await this.calibration.approveReport(id, body.decision, req.userId!);
+    return { success: true, data };
+  }
+
+  @Post('variant-calibration/import')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Import variant calibration report (first ADMIN)' })
+  async importVariantCalibration(@Body() body: any, @Req() req: Request) {
+    if (!body?.examId) throw new BadRequestException('examId is required');
+    const data = await this.variantCalibration.importReport(body.examId, body, req.userId!);
+    return { success: true, data };
+  }
+
+  @Post('variant-calibration/:id/approve')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Approve or reject variant calibration report (second ADMIN)' })
+  async approveVariantCalibration(
+    @Param('id') id: string,
+    @Body() body: { decision: 'APPROVE' | 'REJECT' },
+    @Req() req: Request,
+  ) {
+    const data = await this.variantCalibration.approveReport(id, body.decision, req.userId!);
     return { success: true, data };
   }
 }
