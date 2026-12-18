@@ -703,6 +703,7 @@ export class ExaminersService {
           by: ['authorId', 'subjectId'],
           where: {
             authorId: { in: userIds },
+            subject: { isActive: true },
             versions: {
               some: {
                 status: { notIn: ['DRAFT', 'WITHDRAWN'] },
@@ -814,6 +815,21 @@ export class ExaminersService {
     }
     if (profile.quarantined) {
       throw new BadRequestException('Quarantined examiners cannot be selected');
+    }
+
+    const specs = Array.isArray(profile.subjectsOfExpertise)
+      ? (profile.subjectsOfExpertise as string[]).map((s) => s.toUpperCase())
+      : [];
+    if (specs.length > 0 && typeof (this.prisma as any).subject?.findUnique === 'function') {
+      const targetSubj = await this.prisma.subject.findUnique({
+        where: { id: parsed.subjectId },
+        select: { code: true, name: true },
+      });
+      if (targetSubj && !specs.includes(targetSubj.code.toUpperCase()) && !specs.includes(targetSubj.name.toUpperCase())) {
+        throw new BadRequestException(
+          `Examiner specialization is ${specs.join(', ')} and cannot be assigned to ${targetSubj.name} (${targetSubj.code})`,
+        );
+      }
     }
 
     const policy = await this.prisma.approvalPolicy.findFirst({
