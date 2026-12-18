@@ -151,6 +151,20 @@ export const AuditAction = z.enum([
   'AI_RETROSPECTIVE_SAMPLED',
   'AI_EXPOSURE_RECORDED',
   'AI_TEST_CONNECTION',
+  // Set Variant Modes audit events
+  'SET_VARIANT_MODE_SELECTED',
+  'VARIANT_POLICY_CHANGED',
+  'VARIANT_GATE_OPENED',
+  'VARIANT_GATE_CLOSED',
+  'VARIANT_PHASE_STARTED',
+  'VARIANT_PHASE_COMPLETED',
+  'VARIANT_ACCEPTED',
+  'VARIANT_REJECTED',
+  'VARIANT_FALLBACK_USED',
+  'VARIANT_GENERATION_HELD',
+  'SET_EQUIVALENCE_COMPUTED',
+  'WORK_AREA_DESTROYED',
+  'SHUFFLE_RETRY_EXHAUSTED',
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 
@@ -278,6 +292,8 @@ export const QuestionMetadataSchema = z.object({
   negativeMarks: z.number().min(0).default(0),
   estimatedTimeSeconds: z.number().positive().int(),
   language: Language.default('EN'),
+  linkGroupId: z.string().uuid().optional().nullable(),
+  optionOrderLocked: z.boolean().optional().default(false),
 });
 export type QuestionMetadata = z.infer<typeof QuestionMetadataSchema>;
 

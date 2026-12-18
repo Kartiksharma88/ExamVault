@@ -116,6 +116,18 @@ export class QuestionsService {
       }
     }
 
+    if ((metadata as any).linkGroupId) {
+      const existingGroupQuestion = await this.prisma.question.findFirst({
+        where: { linkGroupId: (metadata as any).linkGroupId },
+        select: { subjectId: true },
+      });
+      if (existingGroupQuestion && existingGroupQuestion.subjectId !== metadata.subjectId) {
+        throw new BadRequestException(
+          'Linked question group violation: all questions sharing a link_group_id must belong to the same subject',
+        );
+      }
+    }
+
     // Sanitize markdown content (no raw HTML)
     const sanitizedContent = this.sanitizeContent(content);
 
@@ -161,6 +173,8 @@ export class QuestionsService {
         negativeMarks: metadata.negativeMarks || 0,
         estimatedTime: metadata.estimatedTimeSeconds,
         language: (metadata.language || 'EN') as any,
+        linkGroupId: (metadata as any).linkGroupId || null,
+        optionOrderLocked: Boolean((metadata as any).optionOrderLocked),
         currentVersion: 1,
       },
     });

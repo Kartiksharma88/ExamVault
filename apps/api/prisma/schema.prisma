@@ -119,6 +119,8 @@ model Exam {
   description String?  @db.Text
   aiIntakeStatus      String   @default("NOT_CALIBRATED") @map("ai_intake_status") @db.VarChar(32)
   activeCalibrationId String?  @map("active_calibration_id") @db.Uuid
+  variantGateStatus   String   @default("NOT_CALIBRATED") @map("variant_gate_status") @db.VarChar(32)
+  activeVariantCalibrationId String? @map("active_variant_calibration_id") @db.Uuid
   isActive            Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -247,11 +249,14 @@ model Question {
   currentVersion Int                @default(1) @map("current_version")
   isAiGenerated  Boolean            @default(false) @map("is_ai_generated")
   aiBatchId      String?            @map("ai_batch_id") @db.Uuid
-  isLocked       Boolean            @default(false) @map("is_locked")
-  lockReason     String?            @map("lock_reason") @db.Text
-  lockedAt       DateTime?          @map("locked_at")
-  lockedById     String?            @map("locked_by_id") @db.Uuid
-  createdAt      DateTime           @default(now()) @map("created_at")
+  isLocked          Boolean            @default(false) @map("is_locked")
+  lockReason        String?            @map("lock_reason") @db.Text
+  lockedAt          DateTime?          @map("locked_at")
+  lockedById        String?            @map("locked_by_id") @db.Uuid
+  linkGroupId       String?            @map("link_group_id") @db.Uuid
+  optionOrderLocked Boolean            @default(false) @map("option_order_locked")
+  lockSuggested     Boolean            @default(false) @map("lock_suggested")
+  createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
 
   author   User      @relation(fields: [authorId], references: [id])
@@ -792,6 +797,8 @@ model CustodianGroup {
   k           Int
   aiIntakeStatus      String   @default("NOT_CALIBRATED") @map("ai_intake_status") @db.VarChar(32)
   activeCalibrationId String?  @map("active_calibration_id") @db.Uuid
+  variantGateStatus   String   @default("NOT_CALIBRATED") @map("variant_gate_status") @db.VarChar(32)
+  activeVariantCalibrationId String? @map("active_variant_calibration_id") @db.Uuid
   isActive            Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -826,6 +833,10 @@ model GenerationRequest {
   status                   String   @default("REQUESTED") @db.VarChar(32)
   setsCount                Int      @default(1) @map("sets_count")
   setMode                  String   @default("SHUFFLED_SAME") @map("set_mode") @db.VarChar(32)
+  variantMode              String   @default("NONE") @map("variant_mode") @db.VarChar(32)
+  baseAsSetA               Boolean  @default(true) @map("base_as_set_a")
+  estimatedSeconds         Int?     @map("estimated_seconds")
+  variantPolicyVersion     Int?     @map("variant_policy_version")
   exportProfile            String   @default("GENERIC_CSV") @map("export_profile") @db.VarChar(64)
   generateNotBefore        DateTime @map("generate_not_before")
   generateNotAfter         DateTime @map("generate_not_after")
@@ -870,7 +881,10 @@ model Paper {
   requestId          String    @unique @map("request_id") @db.Uuid
   blueprintVersionId String    @map("blueprint_version_id") @db.Uuid
   setsCount          Int       @default(1) @map("sets_count")
+  variantMode        String    @default("NONE") @map("variant_mode") @db.VarChar(32)
   status             String    @default("GENERATING") @db.VarChar(32)
+  generationPhase    String    @default("SELECTING") @map("generation_phase") @db.VarChar(32)
+  variantProgress    Json?     @map("variant_progress") @db.JsonB
   paperHash          String?   @map("paper_hash") @db.VarChar(64)
   seedCommit         String?   @map("seed_commit") @db.VarChar(64)
   revealedSeed       String?   @map("revealed_seed") @db.VarChar(128)
@@ -1331,4 +1345,95 @@ model AiCalibrationReport {
 
   @@index([examId, status])
   @@map("ai_calibration_reports")
+}
+
+model SetVariantPolicy {
+  id                             String    @id @default(uuid()) @db.Uuid
+  examId                         String    @map("exam_id") @db.Uuid
+  version                        Int       @default(1)
+  allowedModes                   Json      @map("allowed_modes") @db.JsonB
+  defaultMode                    String    @default("ORDER_SHUFFLE") @map("default_mode") @db.VarChar(32)
+  minPositionChangePercent       Int       @default(70) @map("min_position_change_percent")
+  maxSinglePositionSharePercent  Int       @default(40) @map("max_single_position_share_percent")
+  optionLockPatterns             Json      @default("[]") @map("option_lock_patterns") @db.JsonB
+  verifySolves                   Int       @default(3) @map("verify_solves")
+  verifyMinAgreement             Int       @default(3) @map("verify_min_agreement")
+  verifyAgreementAck             String?   @map("verify_agreement_ack") @db.Text
+  equivalenceRuns                Int       @default(2) @map("equivalence_runs")
+  variantDifficultyTolerance     Float     @default(10) @map("variant_difficulty_tolerance")
+  variantTimeTolerancePercent    Float     @default(20) @map("variant_time_tolerance_percent")
+  minStructuralSimilarity        Float     @default(0.80) @map("min_structural_similarity")
+  maxRawSimilarity               Float     @default(0.97) @map("max_raw_similarity")
+  variantMaxAttempts             Int       @default(3) @map("variant_max_attempts")
+  variantFailureAction           String    @default("FAIL_GENERATION") @map("variant_failure_action") @db.VarChar(32)
+  maxFallbackPercent             Float     @default(0) @map("max_fallback_percent")
+  setMeanDifficultyTolerance     Float     @default(3) @map("set_mean_difficulty_tolerance")
+  setTimeTolerancePercent        Float     @default(5) @map("set_time_tolerance_percent")
+  allowedStrategies              Json      @default("[\"VALUE_CHANGE\",\"OPTION_CHANGE\",\"CONTEXT_CHANGE\",\"COMBINED\"]") @map("allowed_strategies") @db.JsonB
+  duplicateMediumAction          String    @default("REJECT") @map("duplicate_medium_action") @db.VarChar(32)
+  proposedById                   String    @map("proposed_by_id") @db.Uuid
+  approvedById                   String?   @map("approved_by_id") @db.Uuid
+  approvedAt                     DateTime? @map("approved_at")
+  isActive                       Boolean   @default(false) @map("is_active")
+  createdAt                      DateTime  @default(now()) @map("created_at")
+
+  @@unique([examId, version])
+  @@index([examId, isActive])
+  @@map("set_variant_policies")
+}
+
+model VariantCalibrationReport {
+  id                             String    @id @default(uuid()) @db.Uuid
+  examId                         String    @map("exam_id") @db.Uuid
+  generatorModelId               String    @map("generator_model_id") @db.VarChar(128)
+  generatorModelDigest           String    @map("generator_model_digest") @db.VarChar(128)
+  verifierModelId                String    @map("verifier_model_id") @db.VarChar(128)
+  verifierModelDigest            String    @map("verifier_model_digest") @db.VarChar(128)
+  promptTemplateVersion          String    @map("prompt_template_version") @db.VarChar(64)
+  maxBadVariantAcceptanceRate    Float     @map("max_bad_variant_acceptance_rate")
+  maxFalseRejectRate             Float     @map("max_false_reject_rate")
+  measuredBadVariantAcceptanceRate Float   @map("measured_bad_variant_acceptance_rate")
+  measuredFalseRejectRate        Float     @map("measured_false_reject_rate")
+  measuredSecondsPerVariant      Float     @default(15) @map("measured_seconds_per_variant")
+  reportJson                     Json      @map("report_json") @db.JsonB
+  reportMarkdown                 String    @map("report_markdown") @db.Text
+  isSynthetic                    Boolean   @default(false) @map("is_synthetic")
+  status                         String    @default("PENDING") @db.VarChar(32)
+  importedById                   String    @map("imported_by_id") @db.Uuid
+  approvedById                   String?   @map("approved_by_id") @db.Uuid
+  approvedAt                     DateTime? @map("approved_at")
+  createdAt                      DateTime  @default(now()) @map("created_at")
+
+  @@index([examId, status])
+  @@map("variant_calibration_reports")
+}
+
+model VariantWorkItem {
+  id                  String   @id @default(uuid()) @db.Uuid
+  requestId           String   @map("request_id") @db.Uuid
+  paperId             String   @map("paper_id") @db.Uuid
+  setCode             String   @map("set_code") @db.VarChar(8)
+  position            Int
+  baseVersionId       String   @map("base_version_id") @db.Uuid
+  status              String   @default("PENDING") @db.VarChar(32)
+  attemptsUsed        Int      @default(0) @map("attempts_used")
+  encryptedPayload    Bytes?   @map("encrypted_payload")
+  nonce               Bytes?   @db.ByteA
+  tag                 Bytes?   @db.ByteA
+  wrappedKey          Bytes?   @map("wrapped_key")
+  keyId               String?  @map("key_id") @db.VarChar(64)
+  deterministicResult Json?    @map("deterministic_result") @db.JsonB
+  solveResults        Json?    @map("solve_results") @db.JsonB
+  equivalenceResults  Json?    @map("equivalence_results") @db.JsonB
+  decision            String?  @db.VarChar(32)
+  reasonCodes         Json?    @map("reason_codes") @db.JsonB
+  variantHash         String?  @map("variant_hash") @db.VarChar(64)
+  strategy            String?  @db.VarChar(32)
+  isFallback          Boolean  @default(false) @map("is_fallback")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@unique([requestId, setCode, position])
+  @@index([paperId])
+  @@map("variant_work_items")
 }

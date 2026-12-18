@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   ConflictException,
   Inject,
+  Optional,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +16,8 @@ import { AuthService } from '../auth/auth.service';
 import { CryptoService } from '../crypto/crypto.service';
 import { KeyProvider, KEY_PROVIDER } from '../crypto/key-provider.interface';
 import { ServerSigningProvider } from '../crypto/server-signing-provider';
+import { AiGatewayClient } from '../ai/ai-gateway.client';
+import { AiGovernanceService } from '../ai/ai-governance.service';
 import {
   Blueprint,
   classifyQuestionState,
@@ -30,6 +33,7 @@ import {
   splitKeyShamir,
   reconstructKeyShamir,
   sealShareToCustodian,
+  VariantMode,
 } from '@examvault/shared';
 import { canonicalizeJson } from '@examvault/audit-canonical';
 
@@ -46,6 +50,8 @@ export class GenerationService {
     @Inject(KEY_PROVIDER) private keyProvider: KeyProvider,
     private signingProvider: ServerSigningProvider,
     private config: ConfigService,
+    @Optional() private aiGateway?: AiGatewayClient,
+    @Optional() private aiGovernance?: AiGovernanceService,
   ) {}
 
   private getPaperSelectorUrl(path: string): string {
@@ -352,6 +358,8 @@ export class GenerationService {
     custodianGroupId: string;
     setsCount: number;
     setMode?: 'SHUFFLED_SAME' | 'DIFFERENT_PER_SET';
+    variantMode?: VariantMode;
+    baseAsSetA?: boolean;
     exportProfile?: string;
     generateNotBefore: Date;
     generateNotAfter: Date;
@@ -365,7 +373,9 @@ export class GenerationService {
       blueprintVersionId,
       custodianGroupId,
       setsCount,
-      setMode = 'SHUFFLED_SAME',
+      setMode,
+      variantMode: requestedVariantMode,
+      baseAsSetA = true,
       exportProfile = 'GENERIC_CSV',
       generateNotBefore,
       generateNotAfter,
@@ -375,14 +385,30 @@ export class GenerationService {
       proposerId,
     } = input;
 
+    if (setsCount < 1 || setsCount > 4) {
+      throw new BadRequestException('setsCount must be between 1 and 4');
+    }
+
     if (setMode === 'SHUFFLED_SAME' && process.env.LEGACY_PERMUTED_SET_MODE_ENABLED !== 'true') {
       throw new ForbiddenException('FEATURE_DISABLED: Legacy PERMUTED/SHUFFLED_SAME set mode is disabled');
     }
     if (setMode === 'DIFFERENT_PER_SET' && process.env.LEGACY_DISTINCT_SET_MODE_ENABLED !== 'true') {
       throw new ForbiddenException('FEATURE_DISABLED: Legacy DISTINCT/DIFFERENT_PER_SET set mode is disabled');
     }
-    if (setMode !== 'SHUFFLED_SAME' && setMode !== 'DIFFERENT_PER_SET') {
-      throw new BadRequestException('Invalid setMode');
+
+    const variantMode: VariantMode =
+      requestedVariantMode || (setsCount === 1 ? 'NONE' : 'ORDER_SHUFFLE');
+
+    if (setsCount === 1 && variantMode !== 'NONE') {
+      throw new BadRequestException('When setsCount is 1, variantMode must be NONE');
+    }
+    if (
+      setsCount > 1 &&
+      !['ORDER_SHUFFLE', 'ORDER_AND_OPTION_SHUFFLE', 'AI_VARIANTS'].includes(variantMode)
+    ) {
+      throw new BadRequestException(
+        'When setsCount > 1, variantMode must be ORDER_SHUFFLE, ORDER_AND_OPTION_SHUFFLE, or AI_VARIANTS',
+      );
     }
 
     // Validate time windows: generate_not_before <= generate_not_after <= release_not_before < answer_key_not_before
@@ -416,6 +442,77 @@ export class GenerationService {
       throw new BadRequestException('Generation requires an approved, immutable blueprint version');
     }
 
+    const blueprint = bpVersion.content as unknown as Blueprint;
+    if (
+      (variantMode === 'ORDER_SHUFFLE' || variantMode === 'ORDER_AND_OPTION_SHUFFLE') &&
+      blueprint?.sections?.some((s: any) => Number(s.count) < 2)
+    ) {
+      throw new BadRequestException(
+        'Blueprint section has fewer than 2 questions and cannot be shuffled under ORDER_SHUFFLE / ORDER_AND_OPTION_SHUFFLE',
+      );
+    }
+
+    // Check set_variant_policy for exam (if configured)
+    const variantPolicy = await (this.prisma as any).setVariantPolicy?.findFirst?.({
+      where: { examId, isActive: true },
+      orderBy: { version: 'desc' },
+    });
+    if (variantPolicy) {
+      const allowedModes: string[] = Array.isArray(variantPolicy.allowedModes)
+        ? variantPolicy.allowedModes
+        : ['NONE', 'ORDER_SHUFFLE', 'ORDER_AND_OPTION_SHUFFLE', 'AI_VARIANTS'];
+      if (!allowedModes.includes(variantMode)) {
+        throw new ForbiddenException(
+          `Set variant mode ${variantMode} is not allowed by the active set_variant_policy for this exam`,
+        );
+      }
+    }
+
+    let estimatedSeconds: number | null = null;
+    if (variantMode === 'AI_VARIANTS') {
+      const exam = await this.prisma.exam.findUnique({ where: { id: examId } });
+      if (!exam || (exam as any).variantGateStatus !== 'OPEN') {
+        throw new ConflictException(
+          `AI_VARIANTS requires variant calibration gate to be OPEN (current: ${(exam as any)?.variantGateStatus || 'NOT_CALIBRATED'})`,
+        );
+      }
+
+      if (this.aiGateway) {
+        const health = await this.aiGateway.health();
+        if (!health?.available) {
+          throw new BadRequestException('AI Gateway is unhealthy or offline; cannot propose AI_VARIANTS');
+        }
+      }
+
+      const calReport = await (this.prisma as any).variantCalibrationReport?.findFirst?.({
+        where: { examId, status: 'APPROVED' },
+        orderBy: { approvedAt: 'desc' },
+      });
+      if (!calReport) {
+        throw new ConflictException('No approved variant calibration report found for this exam');
+      }
+
+      if (this.aiGovernance) {
+        const runtime = await this.aiGovernance.toRuntimeConfig();
+        if (runtime.modelVersion !== calReport.generatorModelDigest) {
+          throw new ConflictException(
+            `Active AI model digest (${runtime.modelVersion}) does not match calibrated digest (${calReport.generatorModelDigest})`,
+          );
+        }
+      }
+
+      const totalQ = Number(blueprint?.totalQuestions || 0);
+      const variantsNeeded = totalQ * (baseAsSetA ? Math.max(0, setsCount - 1) : setsCount);
+      const secPerVar = Number(calReport.measuredSecondsPerVariant || 15);
+      estimatedSeconds = Math.ceil(variantsNeeded * secPerVar);
+      const windowSeconds = Math.floor((tGna - tGnb) / 1000);
+      if (estimatedSeconds > windowSeconds) {
+        throw new BadRequestException(
+          `Estimated AI_VARIANTS generation time (${estimatedSeconds}s) exceeds generation window (${windowSeconds}s). Extend generate_not_after.`,
+        );
+      }
+    }
+
     // Check single active paper rule
     const activePaper = await this.prisma.paper.findFirst({
       where: {
@@ -438,7 +535,11 @@ export class GenerationService {
       blueprintVersionHash: bpVersion.versionHash,
       custodianGroupId: effectiveCustodianGroupId,
       setsCount,
-      setMode,
+      setMode: setMode || 'NONE',
+      variantMode,
+      baseAsSetA,
+      estimatedSeconds,
+      variantPolicyVersion: variantPolicy?.version ?? null,
       exportProfile,
       generateNotBefore: new Date(tGnb).toISOString(),
       generateNotAfter: new Date(tGna).toISOString(),
@@ -455,7 +556,11 @@ export class GenerationService {
         custodianGroupId: effectiveCustodianGroupId,
         proposerId,
         setsCount,
-        setMode,
+        setMode: setMode || 'NONE',
+        variantMode,
+        baseAsSetA,
+        estimatedSeconds,
+        variantPolicyVersion: variantPolicy?.version ?? null,
         exportProfile,
         generateNotBefore: new Date(tGnb),
         generateNotAfter: new Date(tGna),
@@ -465,6 +570,21 @@ export class GenerationService {
         requestHash,
         status: 'REQUESTED',
       } as any,
+    });
+
+    await this.audit.log({
+      actorId: proposerId,
+      action: 'SET_VARIANT_MODE_SELECTED',
+      targetType: 'GENERATION_REQUEST',
+      targetId: request.id,
+      metadata: {
+        examId,
+        variantMode,
+        setsCount,
+        baseAsSetA,
+        estimatedSeconds,
+        requestHash,
+      },
     });
 
     await this.audit.log({
