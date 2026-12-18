@@ -74,14 +74,16 @@ export const AdminGenerationPage: React.FC = () => {
 
   // Propose / Edit Blueprint Modal State
   const [isCreateBpModalOpen, setIsCreateBpModalOpen] = useState<boolean>(false);
-  const [newBpName, setNewBpName] = useState<string>('Custom Exam Blueprint');
+  const [newBpName, setNewBpName] = useState<string>('NEET-UG Custom Blueprint');
   const [newBpDifficulty, setNewBpDifficulty] = useState<number>(50);
-  const [phyCount, setPhyCount] = useState<number>(2);
-  const [cheCount, setCheCount] = useState<number>(2);
-  const [matCount, setMatCount] = useState<number>(2);
+  const [phyCount, setPhyCount] = useState<number>(45);
+  const [cheCount, setCheCount] = useState<number>(45);
+  const [botCount, setBotCount] = useState<number>(45);
+  const [zooCount, setZooCount] = useState<number>(45);
   const [phyTypes, setPhyTypes] = useState<string[]>(['MCQ_SINGLE']);
   const [cheTypes, setCheTypes] = useState<string[]>(['MCQ_SINGLE']);
-  const [matTypes, setMatTypes] = useState<string[]>(['MCQ_SINGLE']);
+  const [botTypes, setBotTypes] = useState<string[]>(['MCQ_SINGLE']);
+  const [zooTypes, setZooTypes] = useState<string[]>(['MCQ_SINGLE']);
 
   const handleOpenEditModal = () => {
     if (currentBlueprint && currentBlueprintVersion?.content) {
@@ -90,32 +92,39 @@ export const AdminGenerationPage: React.FC = () => {
       setNewBpDifficulty(c.difficulty?.targetMean ?? 50);
       const phy = c.sections?.find((s: any) => s.code === 'PHY');
       const che = c.sections?.find((s: any) => s.code === 'CHE');
-      const mat = c.sections?.find((s: any) => s.code === 'MAT');
+      const bot = c.sections?.find((s: any) => s.code === 'BOT');
+      const zoo = c.sections?.find((s: any) => s.code === 'ZOO');
       if (phy) {
-        setPhyCount(phy.count || 2);
+        setPhyCount(phy.count || 45);
         setPhyTypes(phy.allowedQuestionTypes || ['MCQ_SINGLE']);
       }
       if (che) {
-        setCheCount(che.count || 2);
+        setCheCount(che.count || 45);
         setCheTypes(che.allowedQuestionTypes || ['MCQ_SINGLE']);
       }
-      if (mat) {
-        setMatCount(mat.count || 2);
-        setMatTypes(mat.allowedQuestionTypes || ['MCQ_SINGLE']);
+      if (bot) {
+        setBotCount(bot.count || 45);
+        setBotTypes(bot.allowedQuestionTypes || ['MCQ_SINGLE']);
+      }
+      if (zoo) {
+        setZooCount(zoo.count || 45);
+        setZooTypes(zoo.allowedQuestionTypes || ['MCQ_SINGLE']);
       }
     }
     setIsCreateBpModalOpen(true);
   };
 
   const handleOpenCreateModal = () => {
-    setNewBpName('New Custom Exam Blueprint');
+    setNewBpName('NEET-UG Custom Blueprint');
     setNewBpDifficulty(50);
-    setPhyCount(2);
-    setCheCount(2);
-    setMatCount(2);
+    setPhyCount(45);
+    setCheCount(45);
+    setBotCount(45);
+    setZooCount(45);
     setPhyTypes(['MCQ_SINGLE']);
     setCheTypes(['MCQ_SINGLE']);
-    setMatTypes(['MCQ_SINGLE']);
+    setBotTypes(['MCQ_SINGLE']);
+    setZooTypes(['MCQ_SINGLE']);
     setIsCreateBpModalOpen(true);
   };
 
@@ -268,8 +277,18 @@ export const AdminGenerationPage: React.FC = () => {
     setSuccessMsg(null);
     setActionLoading(true);
 
-    const totalQuestions = phyCount + cheCount + matCount;
+    const totalQuestions = phyCount + cheCount + botCount + zooCount;
     const totalMarks = totalQuestions * 4;
+
+    const findSubjectId = (code: string, fallback: string) => {
+      for (const bp of blueprints) {
+        for (const ver of bp.versions || []) {
+          const sec = (ver.content?.sections || []).find((s: any) => s.code === code);
+          if (sec?.subjectId) return sec.subjectId;
+        }
+      }
+      return fallback;
+    };
 
     const content = {
       examId: formExamId,
@@ -281,7 +300,7 @@ export const AdminGenerationPage: React.FC = () => {
         {
           code: 'PHY',
           name: 'Physics',
-          subjectId: '8d39baf0-19f7-481e-bbe9-c77590cc213f',
+          subjectId: findSubjectId('PHY', '8d39baf0-19f7-481e-bbe9-c77590cc213f'),
           count: phyCount,
           totalMarks: phyCount * 4,
           negativeMarksAllowed: true,
@@ -297,7 +316,7 @@ export const AdminGenerationPage: React.FC = () => {
         {
           code: 'CHE',
           name: 'Chemistry',
-          subjectId: '180417b7-c7ca-406c-b7f0-fc23d0682d2e',
+          subjectId: findSubjectId('CHE', '180417b7-c7ca-406c-b7f0-fc23d0682d2e'),
           count: cheCount,
           totalMarks: cheCount * 4,
           negativeMarksAllowed: true,
@@ -311,19 +330,35 @@ export const AdminGenerationPage: React.FC = () => {
           },
         },
         {
-          code: 'MAT',
-          name: 'Mathematics',
-          subjectId: '5ce898d4-3d96-409c-841e-9c37fd39ab80',
-          count: matCount,
-          totalMarks: matCount * 4,
+          code: 'BOT',
+          name: 'Botany',
+          subjectId: findSubjectId('BOT', ''),
+          count: botCount,
+          totalMarks: botCount * 4,
           negativeMarksAllowed: true,
-          allowedQuestionTypes: matTypes.length > 0 ? matTypes : ['MCQ_SINGLE'],
+          allowedQuestionTypes: botTypes.length > 0 ? botTypes : ['MCQ_SINGLE'],
           allowedMarksValues: [4],
           topicQuotas: [],
           difficultyBins: {
-            EASY: { min: 0, max: matCount },
-            MEDIUM: { min: 0, max: matCount },
-            HARD: { min: 0, max: matCount },
+            EASY: { min: 0, max: botCount },
+            MEDIUM: { min: 0, max: botCount },
+            HARD: { min: 0, max: botCount },
+          },
+        },
+        {
+          code: 'ZOO',
+          name: 'Zoology',
+          subjectId: findSubjectId('ZOO', ''),
+          count: zooCount,
+          totalMarks: zooCount * 4,
+          negativeMarksAllowed: true,
+          allowedQuestionTypes: zooTypes.length > 0 ? zooTypes : ['MCQ_SINGLE'],
+          allowedMarksValues: [4],
+          topicQuotas: [],
+          difficultyBins: {
+            EASY: { min: 0, max: zooCount },
+            MEDIUM: { min: 0, max: zooCount },
+            HARD: { min: 0, max: zooCount },
           },
         },
       ],
@@ -1580,7 +1615,7 @@ export const AdminGenerationPage: React.FC = () => {
                               <input
                                 type="number"
                                 min="1"
-                                max="30"
+                                max="90"
                                 value={phyCount}
                                 onChange={(e) => setPhyCount(Number(e.target.value))}
                                 className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
@@ -1624,7 +1659,7 @@ export const AdminGenerationPage: React.FC = () => {
                               <input
                                 type="number"
                                 min="1"
-                                max="30"
+                                max="90"
                                 value={cheCount}
                                 onChange={(e) => setCheCount(Number(e.target.value))}
                                 className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
@@ -1659,18 +1694,18 @@ export const AdminGenerationPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Mathematics */}
+                        {/* Botany */}
                         <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-900 text-xs">Mathematics (MAT)</span>
+                            <span className="font-bold text-slate-900 text-xs">Botany (BOT)</span>
                             <div className="flex items-center gap-2">
                               <label className="text-xs text-slate-500">Count:</label>
                               <input
                                 type="number"
                                 min="1"
-                                max="30"
-                                value={matCount}
-                                onChange={(e) => setMatCount(Number(e.target.value))}
+                                max="90"
+                                value={botCount}
+                                onChange={(e) => setBotCount(Number(e.target.value))}
                                 className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
                               />
                             </div>
@@ -1679,10 +1714,10 @@ export const AdminGenerationPage: React.FC = () => {
                             <label className="flex items-center gap-1.5 cursor-pointer">
                               <input
                                 type="checkbox"
-                                checked={matTypes.includes('MCQ_SINGLE')}
+                                checked={botTypes.includes('MCQ_SINGLE')}
                                 onChange={(e) => {
-                                  if (e.target.checked) setMatTypes([...matTypes, 'MCQ_SINGLE']);
-                                  else if (matTypes.length > 1) setMatTypes(matTypes.filter((t) => t !== 'MCQ_SINGLE'));
+                                  if (e.target.checked) setBotTypes([...botTypes, 'MCQ_SINGLE']);
+                                  else if (botTypes.length > 1) setBotTypes(botTypes.filter((t) => t !== 'MCQ_SINGLE'));
                                 }}
                                 className="rounded text-red-600"
                               />
@@ -1691,10 +1726,54 @@ export const AdminGenerationPage: React.FC = () => {
                             <label className="flex items-center gap-1.5 cursor-pointer">
                               <input
                                 type="checkbox"
-                                checked={matTypes.includes('INTEGER')}
+                                checked={botTypes.includes('INTEGER')}
                                 onChange={(e) => {
-                                  if (e.target.checked) setMatTypes([...matTypes, 'INTEGER']);
-                                  else if (matTypes.length > 1) setMatTypes(matTypes.filter((t) => t !== 'INTEGER'));
+                                  if (e.target.checked) setBotTypes([...botTypes, 'INTEGER']);
+                                  else if (botTypes.length > 1) setBotTypes(botTypes.filter((t) => t !== 'INTEGER'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Numerical (Integer)</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Zoology */}
+                        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-xs">Zoology (ZOO)</span>
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs text-slate-500">Count:</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="90"
+                                value={zooCount}
+                                onChange={(e) => setZooCount(Number(e.target.value))}
+                                className="w-16 rounded-lg border border-slate-300 p-1 text-xs text-center font-bold"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={zooTypes.includes('MCQ_SINGLE')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setZooTypes([...zooTypes, 'MCQ_SINGLE']);
+                                  else if (zooTypes.length > 1) setZooTypes(zooTypes.filter((t) => t !== 'MCQ_SINGLE'));
+                                }}
+                                className="rounded text-red-600"
+                              />
+                              <span>Theoretical (Single MCQ)</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={zooTypes.includes('INTEGER')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setZooTypes([...zooTypes, 'INTEGER']);
+                                  else if (zooTypes.length > 1) setZooTypes(zooTypes.filter((t) => t !== 'INTEGER'));
                                 }}
                                 className="rounded text-red-600"
                               />
@@ -1707,7 +1786,7 @@ export const AdminGenerationPage: React.FC = () => {
                       <div className="p-3 bg-slate-100 rounded-xl flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-700">Calculated Totals:</span>
                         <span className="font-bold text-slate-900">
-                          {phyCount + cheCount + matCount} Questions | {(phyCount + cheCount + matCount) * 4} Marks
+                          {phyCount + cheCount + botCount + zooCount} Questions | {(phyCount + cheCount + botCount + zooCount) * 4} Marks
                         </span>
                       </div>
 
