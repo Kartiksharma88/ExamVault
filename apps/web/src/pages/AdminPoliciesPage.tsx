@@ -83,8 +83,8 @@ export const AdminPoliciesPage: React.FC = () => {
   const fetchOriginalityHealth = async () => {
     setOriginalityLoading(true);
     try {
-      const data = await apiRequest<any>('/originality/health');
-      setOriginalityHealth(data);
+      const res = await apiRequest<any>('/originality/health');
+      setOriginalityHealth(res?.data ?? res);
     } catch (e: any) {
       setOriginalityHealth({ available: false, error: e.message });
     } finally {
