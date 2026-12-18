@@ -7,6 +7,8 @@ import {
   ProviderType,
   ReviewRequestSchema,
   SolveRequestSchema,
+  GenerateVariantRequestSchema,
+  EquivalenceReviewRequestSchema,
   assertModelPinned,
 } from './types';
 import { MockProvider } from './providers/mock.provider';
@@ -239,6 +241,64 @@ export function createGatewayApp(options?: { token?: string }): {
         input.provider.maxTokens,
         input.provider.baseUrl,
         () => providers[input.provider.providerType].generate(input),
+      );
+      return res.json(out);
+    } catch (err: any) {
+      const status = err instanceof GatewayError ? err.statusCode : 400;
+      return res.status(status).json({ error: err?.code || 'GATEWAY_ERROR', message: err?.message });
+    }
+  });
+
+  app.post('/v1/generate-variant', async (req, res) => {
+    const parsed = GenerateVariantRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.issues });
+    }
+    const input = parsed.data;
+    const providerImpl = providers[input.provider.providerType];
+    if (!providerImpl.generateVariant) {
+      return res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'Provider does not support generateVariant' });
+    }
+    try {
+      const out = await executeGuarded(
+        'generate',
+        input.requestId,
+        input.examScope,
+        input.provider.providerType,
+        input.provider.modelId,
+        input.provider.modelVersion,
+        input.provider.maxTokens,
+        input.provider.baseUrl,
+        () => providerImpl.generateVariant!(input),
+      );
+      return res.json(out);
+    } catch (err: any) {
+      const status = err instanceof GatewayError ? err.statusCode : 400;
+      return res.status(status).json({ error: err?.code || 'GATEWAY_ERROR', message: err?.message });
+    }
+  });
+
+  app.post('/v1/equivalence-review', async (req, res) => {
+    const parsed = EquivalenceReviewRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', issues: parsed.error.issues });
+    }
+    const input = parsed.data;
+    const providerImpl = providers[input.provider.providerType];
+    if (!providerImpl.equivalenceReview) {
+      return res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'Provider does not support equivalenceReview' });
+    }
+    try {
+      const out = await executeGuarded(
+        'review',
+        input.requestId,
+        input.examScope,
+        input.provider.providerType,
+        input.provider.modelId,
+        input.provider.modelVersion,
+        input.provider.maxTokens,
+        input.provider.baseUrl,
+        () => providerImpl.equivalenceReview!(input),
       );
       return res.json(out);
     } catch (err: any) {

@@ -59,11 +59,30 @@ export class OriginalityService implements OnModuleInit {
   private getServiceUrl(path: string): string {
     const base = (
       process.env.ORIGINALITY_SERVICE_URL ||
-      this.config.get<string>('ORIGINALITY_SERVICE_URL') ||
-      this.serviceUrl
-    ).replace(/\/$/, '');
-    const cleanPath = path.replace(/^\//, '');
-    return `${base}/${cleanPath}`;
+      this.serviceUrl ||
+      'http://localhost:8000'
+    ).replace(/\/+$/, '');
+    const clean = path.replace(/^\/+/, '');
+    return `${base}/${clean}`;
+  }
+
+  async comparePair(
+    a: { stem: string; options: string[] },
+    b: { stem: string; options: string[] },
+  ): Promise<{ rawSimilarity: number; maskedSimilarity: number }> {
+    const res = await fetch(this.getServiceUrl('compare-pair'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.serviceToken}`,
+      },
+      body: JSON.stringify({ a, b }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      throw new Error(`ORIGINALITY_COMPARE_PAIR_FAILED: HTTP ${res.status}`);
+    }
+    return (await res.json()) as { rawSimilarity: number; maskedSimilarity: number };
   }
 
   async checkHealth(): Promise<{

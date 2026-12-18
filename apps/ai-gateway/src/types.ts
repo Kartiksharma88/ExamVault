@@ -141,6 +141,95 @@ export const GenerateOutputSchema = z.object({
 });
 export type GenerateOutput = z.infer<typeof GenerateOutputSchema>;
 
+export const VariantStrategySchema = z.enum([
+  'VALUE_CHANGE',
+  'OPTION_CHANGE',
+  'CONTEXT_CHANGE',
+  'COMBINED',
+]);
+
+export const GenerateVariantRequestSchema = z.object({
+  requestId: z.string().min(1).max(128),
+  examScope: z.string().min(1).max(128).default('global'),
+  provider: ProviderRuntimeConfigSchema,
+  seed: z.number().int().min(0).default(0),
+  allowedStrategies: z.array(VariantStrategySchema).optional(),
+  failedReasonCodes: z.array(z.string().max(64)).optional(),
+  mockMode: z.string().max(64).optional(),
+  question: z.object({
+    type: QuestionTypeSchema,
+    stem: z.string().min(1).max(10000),
+    options: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(8),
+          text: z.string().min(1).max(5000),
+        }),
+      )
+      .default([]),
+    correctAnswer: z.union([z.string(), z.array(z.string()), z.number().int()]),
+    solution: z.string().max(10000).optional(),
+    language: z.string().min(1).max(32).default('EN'),
+  }),
+});
+export type GenerateVariantRequest = z.infer<typeof GenerateVariantRequestSchema>;
+
+export const GenerateVariantOutputSchema = z.object({
+  stem: z.string().min(1).max(10000),
+  options: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(8),
+        text: z.string().min(1).max(5000),
+      }),
+    )
+    .default([]),
+  correctAnswer: z.union([z.string(), z.array(z.string()), z.number().int()]),
+  solution: z.string().max(10000).default(''),
+  strategy: VariantStrategySchema,
+  changeSummary: z.string().min(1).max(200),
+});
+export type GenerateVariantOutput = z.infer<typeof GenerateVariantOutputSchema>;
+
+export const EquivalenceFlagSchema = z.enum([
+  'CHANGED_CONCEPT',
+  'EASIER',
+  'HARDER',
+  'AMBIGUOUS',
+  'MISSING_INFORMATION',
+  'UNSOLVABLE',
+]);
+
+export const EquivalenceReviewRequestSchema = z.object({
+  requestId: z.string().min(1).max(128),
+  examScope: z.string().min(1).max(128).default('global'),
+  provider: ProviderRuntimeConfigSchema,
+  base: MinimalQuestionPayloadSchema,
+  variant: MinimalQuestionPayloadSchema,
+});
+export type EquivalenceReviewRequest = z.infer<typeof EquivalenceReviewRequestSchema>;
+
+export const EquivalenceReviewOutputSchema = z.object({
+  sameConcept: z.boolean(),
+  sameQuestionType: z.boolean(),
+  difficultyBase: z.number().min(0).max(100),
+  difficultyVariant: z.number().min(0).max(100),
+  timeBase: z.number().int().min(1).max(3600),
+  timeVariant: z.number().int().min(1).max(3600),
+  flags: z.array(EquivalenceFlagSchema),
+});
+export type EquivalenceReviewOutput = z.infer<typeof EquivalenceReviewOutputSchema>;
+
+export interface GenerateVariantResponse {
+  result: GenerateVariantOutput;
+  meta: ProviderMetadata;
+}
+
+export interface EquivalenceReviewResponse {
+  result: EquivalenceReviewOutput;
+  meta: ProviderMetadata;
+}
+
 export interface TokenUsage {
   promptTokens: number;
   completionTokens: number;
@@ -185,6 +274,8 @@ export interface AiProvider {
   solve(input: SolveRequest): Promise<SolveResponse>;
   review(input: ReviewRequest): Promise<ReviewResponse>;
   generate(input: GenerateRequest): Promise<GenerateResponse>;
+  generateVariant?(input: GenerateVariantRequest): Promise<GenerateVariantResponse>;
+  equivalenceReview?(input: EquivalenceReviewRequest): Promise<EquivalenceReviewResponse>;
   health(config?: ProviderRuntimeConfig): Promise<HealthResponse>;
 }
 

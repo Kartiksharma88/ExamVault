@@ -18,6 +18,7 @@ import { KeyProvider, KEY_PROVIDER } from '../crypto/key-provider.interface';
 import { ServerSigningProvider } from '../crypto/server-signing-provider';
 import { AiGatewayClient } from '../ai/ai-gateway.client';
 import { AiGovernanceService } from '../ai/ai-governance.service';
+import { VariantPipelineService } from './variant-pipeline.service';
 import {
   Blueprint,
   classifyQuestionState,
@@ -64,6 +65,7 @@ export class GenerationService {
     private config: ConfigService,
     @Optional() private aiGateway?: AiGatewayClient,
     @Optional() private aiGovernance?: AiGovernanceService,
+    @Optional() private variantPipeline?: VariantPipelineService,
   ) {}
 
   private getPaperSelectorUrl(path: string): string {
@@ -1176,8 +1178,98 @@ export class GenerationService {
     const optionPermsBySetAndPos: Record<string, Record<number, number[]>> = {};
     let orderAttemptsUsed = 1;
     let optionAttemptsUsed = 1;
+    let variantsGeneratedCount = 0;
+    let variantRetriesCount = 0;
+    let fallbacksUsedCount = 0;
+    let verificationModelDistinct = false;
+    let setEquivalenceMetrics: Record<string, any> = {};
 
-    if (variantMode === 'NONE' || setCodes.length === 1) {
+    if (variantMode === 'AI_VARIANTS') {
+      if (!this.variantPipeline) {
+        throw new BadRequestException('VariantPipelineService is not available');
+      }
+      const varRes = await this.variantPipeline.runForPaper({
+        requestId: request.id,
+        paperId: paper.id,
+        examId: request.examId,
+        adminId,
+        setCodes,
+        baseAsSetA,
+        seedHex,
+        baseQuestions: baseQuestions.map((bq) => {
+          const item = versionContentMap.get(bq.versionId);
+          return {
+            ...bq,
+            language: item?.version?.question?.language || 'EN',
+            difficulty: Number(item?.version?.finalDifficulty ?? 50),
+            timeSeconds: Number(item?.version?.finalTimeSeconds ?? 120),
+            solution: item?.answer?.solution || '',
+          };
+        }),
+        policy: {
+          verifySolves: Number(variantPolicy?.verifySolves ?? 3),
+          verifyMinAgreement: Number(variantPolicy?.verifyMinAgreement ?? 3),
+          equivalenceRuns: Number(variantPolicy?.equivalenceRuns ?? 2),
+          variantDifficultyTolerance: Number(variantPolicy?.variantDifficultyTolerance ?? 10),
+          variantTimeTolerancePercent: Number(variantPolicy?.variantTimeTolerancePercent ?? 20),
+          minStructuralSimilarity: Number(variantPolicy?.minStructuralSimilarity ?? 0.8),
+          maxRawSimilarity: Number(variantPolicy?.maxRawSimilarity ?? 0.97),
+          variantMaxAttempts: Number(variantPolicy?.variantMaxAttempts ?? 3),
+          variantFailureAction: (variantPolicy?.variantFailureAction as any) ?? 'FAIL_GENERATION',
+          maxFallbackPercent: Number(variantPolicy?.maxFallbackPercent ?? 0),
+          setMeanDifficultyTolerance: Number(variantPolicy?.setMeanDifficultyTolerance ?? 3),
+          setTimeTolerancePercent: Number(variantPolicy?.setTimeTolerancePercent ?? 5),
+          allowedStrategies: (variantPolicy?.allowedStrategies as any) ?? [
+            'VALUE_CHANGE',
+            'OPTION_CHANGE',
+            'CONTEXT_CHANGE',
+            'COMBINED',
+          ],
+          duplicateMediumAction: (variantPolicy?.duplicateMediumAction as any) ?? 'REJECT',
+        },
+      });
+
+      if (varRes.status === 'HOLD') {
+        await this.prisma.paper.update({
+          where: { id: paper.id },
+          data: {
+            status: 'HOLD',
+            generationPhase: 'VARIANTS',
+            failureReason: varRes.reason || 'AI unavailable',
+          } as any,
+        });
+        return {
+          success: false,
+          paperId: paper.id,
+          status: 'HOLD',
+          reason: varRes.reason,
+        };
+      }
+
+      if (varRes.status === 'FAILED') {
+        await this.variantPipeline.destroyWorkArea(paper.id, request.id, adminId);
+        await this.prisma.paper.update({
+          where: { id: paper.id },
+          data: { status: 'FAILED_ERROR', failureReason: varRes.reason } as any,
+        });
+        throw new BadRequestException(varRes.reason || 'AI_VARIANTS generation failed');
+      }
+
+      variantsGeneratedCount = varRes.variantsGenerated;
+      variantRetriesCount = varRes.retries;
+      fallbacksUsedCount = varRes.fallbacksUsed;
+      verificationModelDistinct = varRes.verificationModelDistinct;
+      setEquivalenceMetrics = varRes.equivalenceMetrics;
+
+      for (const sc of setCodes) {
+        const items = varRes.sets[sc] || [];
+        assembledSets[sc] = items.map((it, idx) => ({
+          ...it,
+          position: idx + 1,
+          setItemId: computeSetItemId(K_paper, paper.id, sc, it.versionId, it.variantHash || ''),
+        }));
+      }
+    } else if (variantMode === 'NONE' || setCodes.length === 1) {
       assembledSets[setCodes[0]] = baseQuestions;
       orderPermsBySet[setCodes[0]] = baseQuestions.map((q) => q.versionId);
       optionPermsBySetAndPos[setCodes[0]] = {};
@@ -1539,9 +1631,14 @@ export class GenerationService {
       option_shuffle_not_applicable_count: setValidation.metrics.notApplicableOptionShuffleCount,
       order_attempts_used: orderAttemptsUsed,
       option_attempts_used: optionAttemptsUsed,
+      variants_generated: variantsGeneratedCount,
+      variant_retries: variantRetriesCount,
+      fallbacks_used: fallbacksUsedCount,
+      verification_model_distinct: verificationModelDistinct,
       set_equivalence_metrics: {
         pairwise_position_changes: setValidation.metrics.pairwiseOrderChanges,
         max_position_share_by_set: setValidation.metrics.maxPositionShareBySet,
+        ai_equivalence: setEquivalenceMetrics,
       },
       files: plaintextFiles.map((f) => ({
         name: f.name,
@@ -1561,6 +1658,9 @@ export class GenerationService {
     const paperHash = crypto.createHash('sha256').update(canonicalPublicManifest).digest('hex');
 
     // 13. Update Paper directly to RELEASED status
+    if (this.variantPipeline && variantMode === 'AI_VARIANTS') {
+      await this.variantPipeline.destroyWorkArea(paper.id, request.id, adminId);
+    }
     const releasedAt = new Date();
     await this.prisma.paper.update({
       where: { id: paper.id },
@@ -1787,6 +1887,10 @@ export class GenerationService {
         data: { status: 'CANCELLED' },
       });
     });
+
+    if (this.variantPipeline) {
+      await this.variantPipeline.destroyWorkArea(paperId, paper.requestId, adminId);
+    }
 
     await this.audit.log({
       actorId: adminId,

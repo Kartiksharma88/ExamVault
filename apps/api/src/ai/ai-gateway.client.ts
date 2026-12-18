@@ -136,4 +136,44 @@ export class AiGatewayClient {
   }): Promise<any> {
     return this.post('/v1/generate', payload);
   }
+
+  async generateVariant(payload: {
+    requestId: string;
+    examScope: string;
+    provider: GatewayProviderConfig;
+    seed: number;
+    allowedStrategies?: string[];
+    failedReasonCodes?: string[];
+    mockMode?: string;
+    question: {
+      type: 'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER';
+      stem: string;
+      options: Array<{ label: string; text: string }>;
+      correctAnswer: string | string[] | number;
+      solution?: string;
+      language?: string;
+    };
+  }): Promise<any> {
+    return this.post('/v1/generate-variant', payload);
+  }
+
+  async equivalenceReview(payload: {
+    requestId: string;
+    examScope: string;
+    provider: GatewayProviderConfig;
+    base: {
+      type: 'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER';
+      stem: string;
+      options?: Array<{ label: string; text: string }>;
+      language?: string;
+    };
+    variant: {
+      type: 'MCQ_SINGLE' | 'MCQ_MULTI' | 'INTEGER';
+      stem: string;
+      options?: Array<{ label: string; text: string }>;
+      language?: string;
+    };
+  }): Promise<any> {
+    return this.post('/v1/equivalence-review', payload);
+  }
 }
