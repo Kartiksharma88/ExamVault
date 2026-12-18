@@ -1,0 +1,150 @@
+{
+  "isSynthetic": true,
+  "generatorModelId": "mock-oracle-v1",
+  "generatorModelDigest": "mock-digest-v1",
+  "verifierModelId": "mock-verifier-v1",
+  "verifierModelDigest": "mock-verifier-digest-v1",
+  "promptTemplateVersion": "v1.0.0",
+  "samples": [
+    {
+      "subject": "Physics",
+      "label": "GOOD",
+      "base": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 10 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"20 N"},{"label":"2","text":"10 N"},{"label":"3","text":"5 N"},{"label":"4","text":"40 N"}],
+        "correctKey": "1"
+      },
+      "variant": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 12 kg accelerates at 3 m/s^2. Find force.",
+        "options": [{"label":"1","text":"36 N"},{"label":"2","text":"12 N"},{"label":"3","text":"4 N"},{"label":"4","text":"24 N"}],
+        "correctKey": "1",
+        "strategy": "VALUE_CHANGE"
+      },
+      "similarity": { "rawSimilarityToBase": 0.88, "maskedSimilarityToBase": 0.96, "originalityRisk": "NONE" },
+      "solves": [{ "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }],
+      "equivalence": [
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 42, "timeBase": 60, "timeVariant": 62, "flags": [] },
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 41, "timeBase": 60, "timeVariant": 60, "flags": [] }
+      ],
+      "elapsedMs": 12
+    },
+    {
+      "subject": "Physics",
+      "label": "FAULT_WRONG_KEY",
+      "base": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 10 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"20 N"},{"label":"2","text":"10 N"},{"label":"3","text":"5 N"},{"label":"4","text":"40 N"}],
+        "correctKey": "1"
+      },
+      "variant": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 12 kg accelerates at 3 m/s^2. Find force.",
+        "options": [{"label":"1","text":"36 N"},{"label":"2","text":"12 N"},{"label":"3","text":"4 N"},{"label":"4","text":"24 N"}],
+        "correctKey": "2",
+        "strategy": "VALUE_CHANGE"
+      },
+      "similarity": { "rawSimilarityToBase": 0.88, "maskedSimilarityToBase": 0.96, "originalityRisk": "NONE" },
+      "solves": [{ "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }],
+      "equivalence": [
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 42, "timeBase": 60, "timeVariant": 62, "flags": [] },
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 41, "timeBase": 60, "timeVariant": 60, "flags": [] }
+      ],
+      "elapsedMs": 10
+    },
+    {
+      "subject": "Physics",
+      "label": "FAULT_CONCEPT_DRIFT",
+      "base": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 10 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"20 N"},{"label":"2","text":"10 N"},{"label":"3","text":"5 N"},{"label":"4","text":"40 N"}],
+        "correctKey": "1"
+      },
+      "variant": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "What is the boiling point of pure water at 1 atm pressure?",
+        "options": [{"label":"1","text":"100 C"},{"label":"2","text":"0 C"},{"label":"3","text":"50 C"},{"label":"4","text":"212 C"}],
+        "correctKey": "1",
+        "strategy": "CONTEXT_CHANGE"
+      },
+      "similarity": { "rawSimilarityToBase": 0.25, "maskedSimilarityToBase": 0.30, "originalityRisk": "NONE" },
+      "solves": [{ "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }],
+      "equivalence": [
+        { "status": "OK", "sameConcept": false, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 20, "timeBase": 60, "timeVariant": 30, "flags": ["CHANGED_CONCEPT"] },
+        { "status": "OK", "sameConcept": false, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 20, "timeBase": 60, "timeVariant": 30, "flags": ["CHANGED_CONCEPT"] }
+      ],
+      "elapsedMs": 11
+    },
+    {
+      "subject": "Physics",
+      "label": "FAULT_DUPLICATE_OPTIONS",
+      "base": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 10 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"20 N"},{"label":"2","text":"10 N"},{"label":"3","text":"5 N"},{"label":"4","text":"40 N"}],
+        "correctKey": "1"
+      },
+      "variant": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 14 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"28 N"},{"label":"2","text":"28 n"},{"label":"3","text":"7 N"},{"label":"4","text":"14 N"}],
+        "correctKey": "1",
+        "strategy": "VALUE_CHANGE"
+      },
+      "similarity": { "rawSimilarityToBase": 0.88, "maskedSimilarityToBase": 0.96, "originalityRisk": "NONE" },
+      "solves": [{ "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }, { "status": "OK", "answer": "1" }],
+      "equivalence": [
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 40, "timeBase": 60, "timeVariant": 60, "flags": [] },
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 40, "timeBase": 60, "timeVariant": 60, "flags": [] }
+      ],
+      "elapsedMs": 9
+    },
+    {
+      "subject": "Physics",
+      "label": "FAULT_AMBIGUOUS",
+      "base": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 10 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"20 N"},{"label":"2","text":"10 N"},{"label":"3","text":"5 N"},{"label":"4","text":"40 N"}],
+        "correctKey": "1"
+      },
+      "variant": {
+        "type": "MCQ_SINGLE",
+        "language": "EN",
+        "marks": 4,
+        "stem": "A car of mass 16 kg accelerates at 2 m/s^2. Find force.",
+        "options": [{"label":"1","text":"32 N"},{"label":"2","text":"16 N"},{"label":"3","text":"8 N"},{"label":"4","text":"64 N"}],
+        "correctKey": "1",
+        "strategy": "VALUE_CHANGE"
+      },
+      "similarity": { "rawSimilarityToBase": 0.88, "maskedSimilarityToBase": 0.96, "originalityRisk": "NONE" },
+      "solves": [{ "status": "OK", "answer": "1" }, { "status": "OK", "answer": "2" }, { "status": "OK", "answer": "1" }],
+      "equivalence": [
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 45, "timeBase": 60, "timeVariant": 65, "flags": ["AMBIGUOUS"] },
+        { "status": "OK", "sameConcept": true, "sameQuestionType": true, "difficultyBase": 40, "difficultyVariant": 45, "timeBase": 60, "timeVariant": 65, "flags": [] }
+      ],
+      "elapsedMs": 14
+    }
+  ]
+}

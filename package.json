@@ -16,6 +16,7 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "ai:calibrate": "tsx scripts/ai-calibrate.ts",
+    "variants:calibrate": "tsx scripts/variants-calibrate.ts",
     "eval:leak": "tsx scripts/leak-exposure-eval.ts",
     "experiment:tamper": "tsx scripts/experiments/tamper-matrix.ts",
     "experiment:perf": "tsx scripts/experiments/performance-bench.ts",
